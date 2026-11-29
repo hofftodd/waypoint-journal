@@ -1,0 +1,29 @@
+<?xml version="1.0" ?>
+<Hilltop>
+<Agency>Horizons</Agency>
+<Measurement SiteName="Manawatu at Teachers College">
+<DataSource Name="Water Level" NumItems="1">
+<TSType>StdSeries</TSType>
+<DataType>SimpleTimeSeries</DataType>
+<Interpolation>Instant</Interpolation>
+<ItemInfo ItemNumber="1">
+<ItemName>Flow</ItemName><ItemFormat>F</ItemFormat><Units>l/s</Units><Format>#</Format>
+</ItemInfo>
+</DataSource>
+<Data DateFormat="Calendar" NumItems="1">
+<E><T>2026-11-20T00:00:00</T><I1>70477.57</I1></E>
+<E><T>2026-11-20T00:05:00</T><I1>70328.82</I1></E>
+<E><T>2026-11-20T00:10:00</T><I1>70328.82</I1></E>
+<E><T>2026-11-20T00:15:00</T><I1>70328.82</I1></E>
+<E><T>2026-11-20T00:20:00</T><I1>70180.234</I1></E>
+<E><T>2026-11-20T00:25:00</T><I1>70031.83</I1></E>
+<E><T>2026-11-20T00:30:00</T><I1>70031.83</I1></E>
+<E><T>2026-11-20T00:35:00</T><I1>69735.54</I1></E>
+<E><T>2026-11-20T00:40:00</T><I1>69883.596</I1></E>
+<E><T>2026-11-20T00:45:00</T><I1>69883.596</I1></E>
+<E><T>2026-11-20T00:50:00</T><I1>69735.54</I1></E>
+<E><T>2026-11-20T00:55:00</T><I1>69735.54</I1></E>
+<E><T>2026-11-20T01:00:00</T><I1>69439.954</I1></E>
+</Data>
+</Measurement>
+</Hilltop>

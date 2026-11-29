@@ -1,0 +1,151 @@
+import Foundation
+import SwiftData
+import JournalCore
+
+/// How the day's activity was chosen. A `.user` choice is never replaced automatically.
+public enum ActivitySource: String, Codable, Sendable { case ai, rules, user }
+
+public enum DayStatus: String, Codable, Sendable { case draft, reviewed }
+
+/// One journal entry. Synced through CloudKit, so every property is optional or defaulted
+/// and every relationship is optional with an inverse (docs/plan.md, Storage).
+@Model
+public final class JournalDay {
+    public var id: UUID = UUID()
+    /// Local start of the day in `timeZoneID`.
+    public var date: Date = Date.distantPast
+    public var timeZoneID: String = TimeZone.current.identifier
+    public var title: String = ""
+    /// The user's own free-form writing, rich text (`AttributedString` encoded as JSON).
+    /// Nothing automatic ever writes here.
+    public var entryData: Data?
+    /// Plain-text copy of the entry, for search and the list preview.
+    public var entryPlainText: String = ""
+    /// Short summary written by the on-device model (or the template fallback). Separate
+    /// from the entry; the user can insert it into the entry if they want it there.
+    public var summary: String = ""
+    public var titleIsUserEdited: Bool = false
+    public var statusRaw: String = DayStatus.draft.rawValue
+    public var activityRaw: String?
+    public var activitySourceRaw: String?
+    public var activityReason: String?
+    public var activityGuessesData: Data?
+    public var fieldsData: Data?
+    public var conditionsData: Data?
+    public var trackSummaryData: Data?
+    /// Where the day mostly happened; used for lookups that need one point.
+    public var latitude: Double?
+    public var longitude: Double?
+    public var createdAt: Date = Date.now
+    public var updatedAt: Date = Date.now
+
+    public var trip: Trip?
+    @Relationship(deleteRule: .cascade, inverse: \PlaceVisit.day) public var visits: [PlaceVisit]? = []
+    @Relationship(deleteRule: .cascade, inverse: \JournalPhoto.day) public var photos: [JournalPhoto]? = []
+
+    public init(date: Date, timeZone: TimeZone = .current) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        self.date = calendar.startOfDay(for: date)
+        self.timeZoneID = timeZone.identifier
+    }
+
+    // MARK: Typed accessors
+
+    public var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
+
+    /// The whole local day, for lookups.
+    public var interval: DateInterval {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let end = calendar.date(byAdding: .day, value: 1, to: date) ?? date.addingTimeInterval(86_400)
+        return DateInterval(start: date, end: end)
+    }
+
+    public var status: DayStatus {
+        get { DayStatus(rawValue: statusRaw) ?? .draft }
+        set { statusRaw = newValue.rawValue; touch() }
+    }
+
+    public var activity: ActivityKind? { activityRaw.flatMap(ActivityKind.init(rawValue:)) }
+    public var activitySource: ActivitySource? { activitySourceRaw.flatMap(ActivitySource.init(rawValue:)) }
+
+    /// The user's own pick. Sticks for good.
+    public func chooseActivity(_ kind: ActivityKind) {
+        activityRaw = kind.rawValue
+        activitySourceRaw = ActivitySource.user.rawValue
+        activityReason = nil
+        touch()
+    }
+
+    /// A choice from the model or rules; ignored once the user has picked.
+    public func suggestActivity(_ kind: ActivityKind, source: ActivitySource, reason: String?) {
+        guard activitySource != .user else { return }
+        activityRaw = kind.rawValue
+        activitySourceRaw = source.rawValue
+        activityReason = reason
+        touch()
+    }
+
+    public var activityGuesses: [ActivityGuess] {
+        get { decode(activityGuessesData) ?? [] }
+        set { activityGuessesData = encode(newValue); touch() }
+    }
+
+    public var entry: AttributedString {
+        get { decode(entryData) ?? AttributedString() }
+        set {
+            entryData = encode(newValue)
+            entryPlainText = String(newValue.characters)
+            touch()
+        }
+    }
+
+    /// A title from the model; ignored once the user has typed one.
+    public func suggestTitle(_ text: String) {
+        guard !titleIsUserEdited else { return }
+        title = text
+        touch()
+    }
+
+    public func setTitleByUser(_ text: String) {
+        title = text
+        titleIsUserEdited = true
+        touch()
+    }
+
+    public var fields: FieldValues {
+        get { decode(fieldsData) ?? FieldValues() }
+        set { fieldsData = encode(newValue); touch() }
+    }
+
+    public var conditions: ConditionsSnapshot {
+        get { decode(conditionsData) ?? ConditionsSnapshot() }
+        set { conditionsData = encode(newValue); touch() }
+    }
+
+    public var trackSummary: TrackSummary? {
+        get { decode(trackSummaryData) }
+        set { trackSummaryData = encode(newValue); touch() }
+    }
+
+    public var coordinate: Coordinate? {
+        get { latitude.flatMap { lat in longitude.map { Coordinate(latitude: lat, longitude: $0) } } }
+        set { latitude = newValue?.latitude; longitude = newValue?.longitude; touch() }
+    }
+
+    public var sortedVisits: [PlaceVisit] { (visits ?? []).sorted { ($0.arrival ?? .distantPast) < ($1.arrival ?? .distantPast) } }
+    public var sortedPhotos: [JournalPhoto] { (photos ?? []).sorted { $0.order < $1.order } }
+
+    func touch() { updatedAt = .now }
+}
+
+private func decode<T: Decodable>(_ data: Data?) -> T? {
+    guard let data else { return nil }
+    return try? JSONDecoder().decode(T.self, from: data)
+}
+
+private func encode<T: Encodable>(_ value: T?) -> Data? {
+    guard let value else { return nil }
+    return try? JSONEncoder().encode(value)
+}

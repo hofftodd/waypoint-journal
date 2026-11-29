@@ -1,0 +1,58 @@
+name: TravelJournal
+options:
+  bundleIdPrefix: com.hoffmannet
+  deploymentTarget:
+    iOS: "27.0"
+    macOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: ""          # set to your team ID after signing into Xcode
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  JournalKit:
+    path: Packages/JournalKit
+targets:
+  TravelJournal:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources: [App/Sources, App/Resources]
+    dependencies:
+      - package: JournalKit
+        product: JournalCore
+      - package: JournalKit
+        product: JournalStore
+      - package: JournalKit
+        product: JournalPlatform
+    entitlements:
+      path: App/TravelJournal.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.hoffmannet.TravelJournal]
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.weatherkit: true
+        aps-environment: development
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.personal-information.location: true
+        com.apple.security.personal-information.photos-library: true
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Travel Journal
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSLocationWhenInUseUsageDescription: Travel Journal records where you go so it can draft each day's entry with places, weather and conditions.
+        NSLocationAlwaysAndWhenInUseUsageDescription: With Always access, Travel Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.
+        NSPhotoLibraryUsageDescription: Travel Journal suggests the best photos from each day for your entry. Photos stay in your library.
+        NSMotionUsageDescription: Travel Journal uses motion activity to tell walking, cycling and driving apart when it guesses the day's activity.
+        UIBackgroundModes: [location, fetch, remote-notification, processing]
+        BGTaskSchedulerPermittedIdentifiers: [com.hoffmannet.TravelJournal.enrich]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hoffmannet.TravelJournal
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.travel
+        ENABLE_PREVIEWS: YES

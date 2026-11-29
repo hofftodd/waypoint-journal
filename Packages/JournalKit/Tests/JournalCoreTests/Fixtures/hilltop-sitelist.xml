@@ -1,0 +1,54 @@
+<?xml version="1.0" ?>
+<HilltopServer>
+<Agency>Horizons</Agency>
+<Site Name="209005">
+<Latitude>-39.91113919</Latitude>
+<Longitude>174.98224606</Longitude>
+</Site>
+<Site Name="209017">
+<Latitude>-39.90797144</Latitude>
+<Longitude>174.97319124</Longitude>
+</Site>
+<Site Name="301011">
+<Latitude>-40.06790903</Latitude>
+<Longitude>175.15298971</Longitude>
+</Site>
+<Site Name="301019">
+<Latitude>-40.06993225</Latitude>
+<Longitude>175.17655665</Longitude>
+</Site>
+<Site Name="301029">
+</Site>
+<Site Name="301045">
+<Latitude>-40.06782055</Latitude>
+<Longitude>175.15242397</Longitude>
+</Site>
+<Site Name="302003">
+<Latitude>-40.06832019</Latitude>
+<Longitude>175.22063572</Longitude>
+</Site>
+<Site Name="302009">
+<Latitude>-40.01013555</Latitude>
+<Longitude>175.27456203</Longitude>
+</Site>
+<Site Name="302026">
+<Latitude>-40.05314437</Latitude>
+<Longitude>175.28986703</Longitude>
+</Site>
+<Site Name="303017">
+<Latitude>-40.03307134</Latitude>
+<Longitude>175.34102232</Longitude>
+</Site>
+<Site Name="304019">
+<Latitude>-40.05745856</Latitude>
+<Longitude>175.47179337</Longitude>
+</Site>
+<Site Name="306003">
+<Latitude>-40.07714693</Latitude>
+<Longitude>175.61381198</Longitude>
+</Site>
+<Site Name="Manawatu at Teachers College">
+<Latitude>-40.37329271</Latitude>
+<Longitude>175.62770422</Longitude>
+</Site>
+</HilltopServer>
