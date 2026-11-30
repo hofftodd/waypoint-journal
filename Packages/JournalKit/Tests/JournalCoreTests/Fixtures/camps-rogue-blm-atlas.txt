@@ -1,0 +1,221 @@
+LOWER SANDERSON
+LOCATION: UTM N4721985 E0451114
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+.71R 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+3 6 2 SMALL
+SITE DESCRIPTION: Flat sand bench located immediately
+below Main Sanderson camp.
+4
+SANDERSON LEFT
+LOCATION: UTM N4721939 E0451167
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+.72 L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+2 2 1 SMALL
+SITE DESCRIPTION: Small sand bench surrounded by rock
+walls, located directly across from Main Sanderson.
+RAINIE FALLS RIGHT
+LOCATION: UTM N4722071 E0449765
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+1.7R 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+5 12 6 MEDIUM
+SITE DESCRIPTION: Small sand beach set back from the river
+behind a willow stand with 2 small landing areas.
+RAINIE FALLS LEFT
+LOCATION: UTM N4721933 E0449753
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+1.72L 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+5 2 1 SMALL
+SITE DESCRIPTION: Small sand beach located immediately
+above Rainie Falls. This is a left bank campsite with trail
+access to Rainie Falls Trail; no direct access to Rogue River
+Trail. This camp has access to a BLM outhouse.
+5
+UPPER FISHERMANS HAVEN
+LOCATION: UTM N4722160 E0449396
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+2.0L 1 NO >1500
+# BOATS # PEOPLE # TENTS SIZE CLASS
+5 6 3 SMALL
+SITE DESCRIPTION: Gravel covered bench amongst numerous
+bedrock outcrops and boulders. Site becomes available
+below 1500 cfs.
+WHOO BEACH
+LOCATION: UTM N4722298 E449314
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+2.09 R 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+6 6 3 SMALL
+SITE DESCRIPTION: Rocky shoreline with sandy tent sites
+scattered between boulders.
+FISHBONE
+LOCATION: UTM N4722284 E0449254
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+2.10 L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+8 8 5 MEDIUM
+SITE DESCRIPTION: Small satellite tent sites on sand pockets
+scattered between exposed bedrock.
+6
+CHINA GULCH
+LOCATION: UTM N4722379 E0449205
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+2.15R 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+5 10 5 MEDIUM
+SITE DESCRIPTION: Long sand beach with multiple satellite
+tent sites surrounded by low vegetation.
+PRE-RUM CREEK
+LOCATION: UTM N4722667 E448588
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+2.85L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+8 4 2 SMALL
+SITE DESCRIPTION: Flat sand beach with spring creek which
+splits the site.
+TOO TIRES
+LOCATION: N4722789 E0448503
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+2.90R 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+2 2 1 SMALL
+SITE DESCRIPTION: Small sand bench with steep access from
+river between bedrock outcrops.
+7
+WHISKEY CREEK
+LOCATION: UTM N4723095 E0447830
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+3.1R 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+11 30 15 LARGE
+SITE DESCRIPTION: Large, sand bench with steep approach to
+campsite popular with both boaters and trail hikers. Access to
+Whiskey Creek Cabin National Historic Site. A BLM bear resistant
+food storage fence is available during the permit season.
+LOWER WHISKEY CREEK
+LOCATION: UTM N4723160 E0447700
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+3.16R 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+6 20 12 LARGE
+SITE DESCRIPTION: Sandy/grassy campsite on upper bench.
+Multiple satellite tent sites. Campsite is limited by a small
+boat landing area.
+LOWER RUM CREEK BAR
+LOCATION: UTM N4723109 E0447576
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+3.20L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+12 12 6 MEDIUM
+SITE DESCRIPTION: Cobble bar with small sand camp area
+located behind a stand of willows.
+8
+BLS
+LOCATION: N4723137 E0447388
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+3.22L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+6 12 6 MEDIUM
+SITE DESCRIPTION: Sandy tent sites located between
+boulders and bedrock.
+CAVE ROCK
+LOCATION: UTM N4723154 E0447290
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+3.25L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+11 16 8 MEDIUM
+SITE DESCRIPTION: Multiple tent sites on sand behind willow
+stand.
+DOE CREEK
+LOCATION: UTM N4723049 E0447037
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+3.50L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+10 20 20 LARGE
+SITE DESCRIPTION: Large flat sandy beach located on upper
+bench behind willow stand.
+9
+FAWN
+LOCATION: UTM N4723156 E0447018
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+3.51R 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+2 6 4 SMALL
+SITE DESCRIPTION: Small, sand campsite behind a dense
+willow stand.
+BUCK
+LOCATION: N4723055 E0446819
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+3.55L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+2 4 2 SMALL
+SITE DESCRIPTION: Small sand campsite behind a stand of
+willows.
+TYEE
+LOCATION: UTM N4722868 E0445708
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+4.5R 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+10 20+ 10 LARGE
+SITE DESCRIPTION: Large, flat sand beach. Popular camp site
+for large groups.
+10
+UPPER WILDCAT
+LOCATION: UTM N4722785 E0444857
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+5.05L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+10 20+ 10 LARGE
+SITE DESCRIPTION: Large sand beach with easy access from
+the river. This site is considered to be a separate, distinct
+campsite from Wildcat camp.
+WILDCAT
+LOCATION: UTM N4722758 E0444780
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+5.10L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+10 20+ 10 LARGE
+SITE DESCRIPTION: Large sandy bench with tent sites spread
+out across the site on varying terrain. A BLM toilet blind is
+available at this camp. Boat landing is shallow and muddy
+at/below 1500 cfs.
+SLANTED SLATE
+LOCATION: UTM N4721665 E0443214
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+6.40L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+4 6 3 SMALL
+SITE DESCRIPTION: Small, mixed sand, gravel, and cobble
+beach surrounded by distinctive slate outcropping.
+11
+ROLL OVER BAR
+LOCATION: UTM N4721858 E0441927
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+6.65 R 1 YES 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+5 10 4 MEDIUM
+SITE DESCRIPTION: Muddy riverbank landing area among
+bedrock boulders with a sandy bench for tent sites.
+ISLAND BEACH
+LOCATION: UTM N4722136 E441594
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+6.95L 1 NO 1200-4000
+# BOATS # PEOPLE # TENTS SIZE CLASS
+7 6 3 SMALL
+SITE DESCRIPTION: Secluded, sloping, sand beach
+surrounded by high rock walls.
+GRAVEL SLIDE
+LOCATION: UTM N4722359 E0441475
+MILE ZONE TRAIL ACCESS FLOW RANGE (CFS)
+7.6 R 1 NO 1200-3500
+# BOATS # PEOPLE # TENTS SIZE CLASS
+3 4 2 SMALL
+SITE DESCRIPTION: Rocky, gravel landing area with steep
+climb to sand camping between bedrock outcrops 50’ above
+river.
+12
+SAND ROCK
+LOCATION: UTM N4722448 E0441218
