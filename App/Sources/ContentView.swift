@@ -137,12 +137,14 @@ struct ContentView: View {
             }
         }
         #if DEBUG
-        // `-selectNewest` selects the newest day; `-openWrite` also opens its writer. For screenshots.
+        // `-selectNewest` selects the newest day; `-openWrite` also opens its writer; `-selectTrip`
+        // the newest trip. For screenshots.
         .task {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-openWrite") || args.contains("-selectNewest") {
                 if allDays.isEmpty { addToday() } else { selection = .day(allDays[0].id) }
             }
+            if args.contains("-selectTrip"), let trip = rootTrips.first { selection = .trip(trip.id) }
         }
         #endif
         #if os(iOS)
