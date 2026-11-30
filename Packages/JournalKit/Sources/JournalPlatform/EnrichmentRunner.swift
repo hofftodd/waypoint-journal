@@ -60,17 +60,31 @@ public final class EnrichmentRunner {
     public func requeue(for day: JournalDay) {
         let context = container.mainContext
         let dayID = day.id
-        try? context.delete(model: EnrichmentTask.self, where: #Predicate { $0.dayID == dayID })
+        // One by one rather than a batch delete, so a run holding these tasks sees them deleted.
+        for task in (try? context.fetch(FetchDescriptor<EnrichmentTask>(predicate: #Predicate { $0.dayID == dayID }))) ?? [] {
+            context.delete(task)
+        }
         day.conditions = ConditionsSnapshot()
         try? context.save()
         enqueue(for: day)
     }
 
     /// Run every task that is due, oldest first. Failures back off (EnrichmentTask.recordFailure).
+    /// A call while a run is going makes that run go round again instead of being dropped,
+    /// so tasks queued meanwhile (Update with AI, a new location) aren't left until later.
     public func runDue() async {
-        guard !running else { return }
+        guard !running else { rerunRequested = true; return }
         running = true
         defer { running = false }
+        repeat {
+            rerunRequested = false
+            await runDueOnce()
+        } while rerunRequested && isOnline
+    }
+
+    @ObservationIgnored private var rerunRequested = false
+
+    private func runDueOnce() async {
         let context = container.mainContext
         let now = Date.now
         let due = (try? context.fetch(FetchDescriptor<EnrichmentTask>(
@@ -78,6 +92,8 @@ public final class EnrichmentRunner {
             sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         for task in due where !task.isExhausted {
             guard isOnline else { break }
+            // `requeue` may have deleted it while an earlier task was running.
+            guard !task.isDeleted, task.modelContext != nil else { continue }
             let dayID = task.dayID
             guard let day = try? context.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.id == dayID })).first else {
                 context.delete(task); continue

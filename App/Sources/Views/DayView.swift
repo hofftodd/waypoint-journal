@@ -10,6 +10,8 @@ struct DayView: View {
     /// Opens another sidebar item (the trip this day belongs to).
     var select: ((SidebarItem) -> Void)? = nil
     @State private var writing = false
+    @State private var updating = false
+    @State private var updateNote: String?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -49,11 +51,42 @@ struct DayView: View {
         .task { if ProcessInfo.processInfo.arguments.contains("-openWrite") { writing = true } }
         #endif
         .toolbar {
+            if updating {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Update with AI", systemImage: "sparkles") { Task { await updateNow() } }
+                    .help("Fill in this day again from its track, workouts, photos and online sources")
+            }
             NavigationLink { ReadingView(scope: .day(day)) } label: {
                 Label("Read", systemImage: "book")
             }
             Button("Write", systemImage: "square.and.pencil") { writing = true }
         }
+    }
+
+    /// The day's draft and lookups, now rather than at the next launch: rebuild from the
+    /// track, workouts and photos, then rerun weather, places, research and the summary.
+    /// Pressing it counts as approval for research when discovery is set to ask first.
+    private func updateNow() async {
+        updating = true
+        defer { updating = false }
+        updateNote = nil
+        day.discoveryApproved = true
+        await DraftBuilder(container: model.container, enrichment: model.enrichment).build(day)
+        guard day.coordinate != nil else {
+            updateNote = "Set the day's location so Waypoint can look up its weather and places."
+            return
+        }
+        model.enrichment.requeue(for: day)
+        guard model.enrichment.isOnline else {
+            updateNote = "Offline. The lookups will run when you're back online."
+            return
+        }
+        await model.enrichment.runDue()
+        // runDue returns at once when another run is going; that run picks these tasks up.
+        updateNote = model.enrichment.running
+            ? "Looking things up… the day fills in as results arrive."
+            : "Updated \(Date.now.formatted(date: .omitted, time: .shortened))."
     }
 
     private var header: some View {
@@ -65,6 +98,10 @@ struct DayView: View {
             Text(day.date.formatted(date: .complete, time: .omitted))
                 .foregroundStyle(.secondary)
             DayLocationRow(day: day) { model.enrichment.requeue(for: day) }
+            if let updateNote {
+                Label(updateNote, systemImage: "sparkles")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             if let trip = day.trip {
                 Button {
                     select?(.trip(trip.id))
