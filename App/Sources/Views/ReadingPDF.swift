@@ -49,7 +49,7 @@ enum ReadingPDF {
         }
         func drawTrip(_ trip: Trip, depth: Int) {
             if !trip.entryPlainText.isEmpty {
-                draw(Text(trip.entry).font(.body).fontDesign(.serif).lineSpacing(6))
+                draw(MarkdownText(trip.entryMarkdown).font(.body))
             }
             for row in SidebarRow.children(of: trip) {
                 switch row {

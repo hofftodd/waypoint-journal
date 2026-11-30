@@ -94,8 +94,7 @@ struct DayView: View {
                 if day.entryPlainText.isEmpty {
                     Label("Write about today", systemImage: "pencil.line")
                 } else {
-                    Text(day.entry)
-                        .lineLimit(8)
+                    MarkdownText(day.entryMarkdown, lineLimit: 8)
                         .multilineTextAlignment(.leading)
                         .foregroundStyle(.primary)
                 }

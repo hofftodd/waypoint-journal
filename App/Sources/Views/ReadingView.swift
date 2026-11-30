@@ -94,7 +94,7 @@ struct ReadingTripBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 40) {
             if !trip.entryPlainText.isEmpty {
-                Text(trip.entry).font(.body).fontDesign(.serif).lineSpacing(6)
+                MarkdownText(trip.entryMarkdown).font(.body)
             }
             ForEach(SidebarRow.children(of: trip)) { row in
                 switch row {
@@ -146,8 +146,8 @@ struct ReadingDayView: View {
                 }
             }
             if !day.entryPlainText.isEmpty {
-                Text(day.entry)
-                    .font(.body).fontDesign(.serif).lineSpacing(6)
+                MarkdownText(day.entryMarkdown)
+                    .font(.body)
             } else if !day.summary.isEmpty {
                 Text(day.summary)
                     .font(.body).fontDesign(.serif).italic().lineSpacing(6)

@@ -14,7 +14,7 @@ public final class Trip {
     /// What the trip mostly is (a bike trip, a backpacking trip); nil for a general trip.
     /// New days inside it start with this activity instead of `.travel`.
     public var activityRaw: String?
-    /// The user's own writing about the whole trip, rich text, like `JournalDay.entry`.
+    /// Old rich text and the Markdown entry, as in `JournalDay` (`entryMarkdown`).
     public var entryData: Data?
     public var entryPlainText: String = ""
     /// Model-written overview of the trip.
@@ -39,11 +39,12 @@ public final class Trip {
         set { activityRaw = newValue?.rawValue; updatedAt = .now }
     }
 
-    public var entry: AttributedString {
-        get { entryData.flatMap { try? JSONDecoder().decode(AttributedString.self, from: $0) } ?? AttributedString() }
+    /// The user's writing about the whole trip, Markdown.
+    public var entryMarkdown: String {
+        get { entryPlainText }
         set {
-            entryData = try? JSONEncoder().encode(newValue)
-            entryPlainText = String(newValue.characters)
+            entryPlainText = newValue
+            entryData = nil
             updatedAt = .now
         }
     }

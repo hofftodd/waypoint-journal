@@ -34,9 +34,9 @@ struct TripView: View {
             }
             Section("About this trip") {
                 TextField("Write about the trip as a whole", text: Binding {
-                    trip.entryPlainText
+                    trip.entryMarkdown
                 } set: {
-                    trip.entry = AttributedString($0)
+                    trip.entryMarkdown = $0
                 }, axis: .vertical)
                 .lineLimit(3...12)
                 .fontDesign(.serif)

@@ -34,7 +34,7 @@ public enum DaySignalsBuilder {
             photoLabels: labels,
             nearestGaugeMetres: day.conditions.water?.source.distanceMetres
                 ?? day.coordinate.flatMap { c in day.conditions.water.map { c.distance(to: $0.gauge.coordinate) } },
-            userText: day.entryPlainText.isEmpty ? nil : String(day.entryPlainText.prefix(2000))
+            userText: day.entryPlainText.isEmpty ? nil : String(Markdown.plainText(day.entryMarkdown).prefix(2000))
         )
     }
 

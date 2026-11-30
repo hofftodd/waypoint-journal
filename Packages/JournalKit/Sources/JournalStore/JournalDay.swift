@@ -16,10 +16,12 @@ public final class JournalDay {
     public var date: Date = Date.distantPast
     public var timeZoneID: String = TimeZone.current.identifier
     public var title: String = ""
-    /// The user's own free-form writing, rich text (`AttributedString` encoded as JSON).
-    /// Nothing automatic ever writes here.
+    /// Rich text from builds before the entry became Markdown. No longer written; kept
+    /// because removing a synced property would change the CloudKit schema.
     public var entryData: Data?
-    /// Plain-text copy of the entry, for search and the list preview.
+    /// The user's own writing, as Markdown (see `entryMarkdown`). The name predates the
+    /// switch to Markdown; renaming it would change the CloudKit schema. Nothing automatic
+    /// ever writes here.
     public var entryPlainText: String = ""
     /// Short summary written by the on-device model (or the template fallback). Separate
     /// from the entry; the user can insert it into the entry if they want it there.
@@ -104,11 +106,13 @@ public final class JournalDay {
         set { activityGuessesData = encode(newValue); touch() }
     }
 
-    public var entry: AttributedString {
-        get { decode(entryData) ?? AttributedString() }
+    /// The user's writing, Markdown. Entries written as rich text before read back as
+    /// their plain characters, which are valid Markdown.
+    public var entryMarkdown: String {
+        get { entryPlainText }
         set {
-            entryData = encode(newValue)
-            entryPlainText = String(newValue.characters)
+            entryPlainText = newValue
+            entryData = nil
             touch()
         }
     }
