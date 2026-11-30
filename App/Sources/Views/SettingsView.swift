@@ -1,0 +1,78 @@
+import SwiftUI
+import JournalPlatform
+
+/// Location capture, AI models (Apple first, then the user's own server) and discovery.
+struct SettingsView: View {
+    @State private var settings = IntelligenceSettings.load()
+    @State private var apiKey = Keychain.get(IntelligenceSettings.apiKeyAccount) ?? ""
+    @State private var urlsText = ""
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Record", selection: $settings.capture) {
+                    Text("Off").tag(CaptureLevel.off)
+                    Text("Places only").tag(CaptureLevel.placesOnly)
+                    Text("Places and activities").tag(CaptureLevel.placesAndRecording)
+                }
+                LabeledContent("Stop recording at") {
+                    Stepper("\(Int(settings.stopRecordingAtBattery * 100))% battery",
+                            value: $settings.stopRecordingAtBattery, in: 0.05...0.5, step: 0.05)
+                }
+            } header: {
+                Text("Location")
+            } footer: {
+                Text("Places only uses cell and Wi-Fi to note where you stop, with very little battery. It mostly stops without cell signal, so start a multi-day recording for river and backcountry trips; GPS works without signal.")
+            }
+
+            Section {
+                Picker("Look up facts", selection: $settings.discovery) {
+                    Text("Automatically").tag(IntelligenceSettings.DiscoveryMode.automatic)
+                    Text("Ask first").tag(IntelligenceSettings.DiscoveryMode.askFirst)
+                    Text("Off").tag(IntelligenceSettings.DiscoveryMode.off)
+                }
+            } header: {
+                Text("Research")
+            } footer: {
+                Text("Research sends place names, coordinates, the activity and the date to the sites it searches and to the AI model. It never sends your photos or your writing.")
+            }
+
+            Section("Apple models") {
+                Toggle("Private Cloud Compute", isOn: $settings.useApplePCC)
+                Toggle("On this device", isOn: $settings.useAppleOnDevice)
+            }
+
+            Section {
+                Toggle("Use my model server", isOn: $settings.useOwnServer)
+                if settings.useOwnServer {
+                    Toggle("Try my server first", isOn: $settings.preferOwnServer)
+                    VStack(alignment: .leading) {
+                        Text("Addresses, tried in order").font(.caption).foregroundStyle(.secondary)
+                        TextField("http://studio.local:8080", text: $urlsText, axis: .vertical)
+                            .lineLimit(2...4)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.URL)
+                            #endif
+                    }
+                    TextField("Model", text: $settings.serverModel)
+                        .autocorrectionDisabled()
+                    SecureField("API key", text: $apiKey)
+                }
+            } header: {
+                Text("My models")
+            } footer: {
+                Text("An OpenAI-compatible server such as ai-swap. Put the home network address first and the Tailscale name next (e.g. http://studio.your-tailnet.ts.net:8080) so it still works away from home. The key is kept in iCloud Keychain.")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Settings")
+        .onAppear { urlsText = settings.serverURLs.joined(separator: "\n") }
+        .onChange(of: settings) { settings.save() }
+        .onChange(of: urlsText) {
+            settings.serverURLs = urlsText.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.isEmpty }
+        }
+        .onChange(of: apiKey) { Keychain.set(apiKey, for: IntelligenceSettings.apiKeyAccount) }
+    }
+}

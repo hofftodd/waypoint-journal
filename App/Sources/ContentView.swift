@@ -33,6 +33,7 @@ struct ContentView: View {
             }
             .navigationTitle("Journal")
             .toolbar {
+                NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gear") }
                 Menu {
                     Button("Today", systemImage: "calendar", action: addToday)
                     Button("New trip", systemImage: "suitcase", action: addTrip)
