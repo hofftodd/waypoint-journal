@@ -1,5 +1,5 @@
 #!/bin/sh
-# Archive Travel Journal for iOS/iPadOS and macOS and upload both to App Store Connect,
+# Archive Waypoint Journal for iOS/iPadOS and macOS and upload both to App Store Connect,
 # where they appear in TestFlight a few minutes later (internal testers: no review).
 # Usage: scripts/testflight.sh [ios|mac|all]   (default: all)
 # Needs: Xcode signed in to team 73JTYQP8VA; the app record in App Store Connect.
@@ -13,7 +13,7 @@ xcodegen generate -q
 
 archive() {   # $1 = destination, $2 = name
   echo "==> Archiving $2 (build $build)"
-  xcodebuild -project TravelJournal.xcodeproj -scheme TravelJournal -configuration Release \
+  xcodebuild -project WaypointJournal.xcodeproj -scheme WaypointJournal -configuration Release \
     -destination "$1" -archivePath "$out/$2.xcarchive" \
     -allowProvisioningUpdates CURRENT_PROJECT_VERSION="$build" archive -quiet
   echo "==> Uploading $2"

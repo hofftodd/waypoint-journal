@@ -3,7 +3,7 @@ import SwiftData
 
 /// Builds the two stores from docs/plan.md: synced journal data and device-only capture data.
 public enum JournalStore {
-    public static let cloudKitContainer = "iCloud.com.hoffmannet.TravelJournal"
+    public static let cloudKitContainer = "iCloud.com.hoffmannet.WaypointJournal"
 
     public static let syncedTypes: [any PersistentModel.Type] = [Trip.self, JournalDay.self, PlaceVisit.self, JournalPhoto.self]
     public static let deviceTypes: [any PersistentModel.Type] = [LocationSample.self, EnrichmentTask.self]

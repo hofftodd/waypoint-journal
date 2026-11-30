@@ -19,7 +19,7 @@ public struct URLSessionHTTPClient: HTTPClient {
     public func data(from url: URL) async throws -> Data {
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("TravelJournal/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("WaypointJournal/1.0", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw HTTPError.status(http.statusCode, url)

@@ -4,12 +4,12 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.hoffmannet.TravelJournal.enrich</string>
+		<string>com.hoffmannet.WaypointJournal.enrich</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Travel Journal</string>
+	<string>Waypoint Journal</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,13 +25,13 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>With Always access, Travel Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.</string>
+	<string>With Always access, Waypoint Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Travel Journal records where you go so it can draft each day's entry with places, weather and conditions.</string>
+	<string>Waypoint Journal records where you go so it can draft each day's entry with places, weather and conditions.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>Travel Journal uses motion activity to tell walking, cycling and driving apart when it guesses the day's activity.</string>
+	<string>Waypoint Journal uses motion activity to tell walking, cycling and driving apart when it guesses the day's activity.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Travel Journal suggests the best photos from each day for your entry. Photos stay in your library.</string>
+	<string>Waypoint Journal suggests the best photos from each day for your entry. Photos stay in your library.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

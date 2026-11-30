@@ -1,4 +1,4 @@
-name: TravelJournal
+name: WaypointJournal
 options:
   bundleIdPrefix: com.hoffmannet
   deploymentTarget:
@@ -17,7 +17,7 @@ packages:
   JournalKit:
     path: Packages/JournalKit
 targets:
-  TravelJournal:
+  WaypointJournal:
     type: application
     supportedDestinations: [iOS, macOS]
     sources: [App/Sources, App/Resources]
@@ -29,9 +29,9 @@ targets:
       - package: JournalKit
         product: JournalPlatform
     entitlements:
-      path: App/TravelJournal.entitlements
+      path: App/WaypointJournal.entitlements
       properties:
-        com.apple.developer.icloud-container-identifiers: [iCloud.com.hoffmannet.TravelJournal]
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.hoffmannet.WaypointJournal]
         com.apple.developer.icloud-services: [CloudKit]
         com.apple.developer.weatherkit: true
         aps-environment: development
@@ -42,17 +42,17 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Travel Journal
+        CFBundleDisplayName: Waypoint Journal
         UILaunchScreen: {}
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSLocationWhenInUseUsageDescription: Travel Journal records where you go so it can draft each day's entry with places, weather and conditions.
-        NSLocationAlwaysAndWhenInUseUsageDescription: With Always access, Travel Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.
-        NSPhotoLibraryUsageDescription: Travel Journal suggests the best photos from each day for your entry. Photos stay in your library.
-        NSMotionUsageDescription: Travel Journal uses motion activity to tell walking, cycling and driving apart when it guesses the day's activity.
+        NSLocationWhenInUseUsageDescription: Waypoint Journal records where you go so it can draft each day's entry with places, weather and conditions.
+        NSLocationAlwaysAndWhenInUseUsageDescription: With Always access, Waypoint Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.
+        NSPhotoLibraryUsageDescription: Waypoint Journal suggests the best photos from each day for your entry. Photos stay in your library.
+        NSMotionUsageDescription: Waypoint Journal uses motion activity to tell walking, cycling and driving apart when it guesses the day's activity.
         UIBackgroundModes: [location, fetch, remote-notification, processing]
-        BGTaskSchedulerPermittedIdentifiers: [com.hoffmannet.TravelJournal.enrich]
+        BGTaskSchedulerPermittedIdentifiers: [com.hoffmannet.WaypointJournal.enrich]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.hoffmannet.TravelJournal
+        PRODUCT_BUNDLE_IDENTIFIER: com.hoffmannet.WaypointJournal
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.travel
         ENABLE_PREVIEWS: YES

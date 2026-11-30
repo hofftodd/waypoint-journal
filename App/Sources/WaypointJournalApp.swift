@@ -3,7 +3,7 @@ import SwiftData
 import JournalStore
 
 @main
-struct TravelJournalApp: App {
+struct WaypointJournalApp: App {
     @State private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
 

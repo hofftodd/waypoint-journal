@@ -11,7 +11,7 @@ import JournalPlatform
 /// Long-lived services: capture, recording, the enrichment queue and the morning prompt.
 @MainActor @Observable
 final class AppModel {
-    static let refreshTaskID = "com.hoffmannet.TravelJournal.enrich"
+    static let refreshTaskID = "com.hoffmannet.WaypointJournal.enrich"
 
     let container: ModelContainer
     let recorder: ActivityRecorder

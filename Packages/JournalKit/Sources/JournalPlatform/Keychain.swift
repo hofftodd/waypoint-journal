@@ -5,7 +5,7 @@ import JournalCore
 /// Small Keychain wrapper for secrets such as the model server's API key. Items are
 /// synchronizable, so iCloud Keychain carries the key to the user's other devices.
 public enum Keychain {
-    private static let service = "com.hoffmannet.TravelJournal"
+    private static let service = "com.hoffmannet.WaypointJournal"
 
     public static func set(_ value: String?, for account: String) {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
