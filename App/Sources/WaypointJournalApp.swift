@@ -8,6 +8,18 @@ struct WaypointJournalApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if DEBUG
+        if CommandLine.arguments.contains("-initCloudKitSchema") {
+            do {
+                try JournalStore.initializeCloudKitSchema()
+                print("CloudKit schema initialized in Development")
+                exit(0)
+            } catch {
+                print("CloudKit schema init failed: \(error)")
+                exit(1)
+            }
+        }
+        #endif
         let container: ModelContainer
         do {
             container = try JournalStore.makeContainer()
