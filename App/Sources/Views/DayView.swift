@@ -26,6 +26,9 @@ struct DayView: View {
         .sheet(isPresented: $writing) { WriteView(day: day).frame(minWidth: 720, minHeight: 560) }
         #endif
         .toolbar {
+            NavigationLink { ReadingView(scope: .day(day)) } label: {
+                Label("Read", systemImage: "book")
+            }
             Button("Write", systemImage: "square.and.pencil") { writing = true }
         }
     }

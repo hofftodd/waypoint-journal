@@ -1,0 +1,225 @@
+import SwiftUI
+import JournalCore
+import JournalStore
+
+/// What a reading view shows (docs/plan.md, Reading mode).
+enum ReadingScope {
+    case day(JournalDay)
+    case trip(Trip)
+    /// Every day of one activity across trips, newest first: a fishing log, a ski log.
+    case log(ActivityKind, [JournalDay])
+
+    var days: [JournalDay] {
+        switch self {
+        case .day(let day): [day]
+        case .trip(let trip): trip.sortedDays.reversed()
+        case .log(let kind, let days): days.filter { $0.activity == kind }.sorted { $0.date > $1.date }
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .day(let day): day.title.isEmpty ? day.date.formatted(date: .long, time: .omitted) : day.title
+        case .trip(let trip): trip.name
+        case .log(let kind, _): "\(kind.title) log"
+        }
+    }
+}
+
+/// The journal typeset for reading. The same views render the PDF (`ReadingPDF`).
+struct ReadingView: View {
+    let scope: ReadingScope
+    @State private var pdfURL: URL?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 48) {
+                ReadingTitleBlock(scope: scope)
+                ForEach(scope.days) { day in
+                    ReadingDayView(day: day)
+                    Divider()
+                }
+            }
+            .frame(maxWidth: 680, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 40)
+            .frame(maxWidth: .infinity)
+        }
+        .navigationTitle(scope.title)
+        .toolbar {
+            if let pdfURL {
+                ShareLink(item: pdfURL) { Label("Share or print", systemImage: "printer") }
+            } else {
+                Button("Make PDF", systemImage: "doc.richtext") {
+                    pdfURL = try? ReadingPDF.render(scope)
+                }
+            }
+        }
+    }
+}
+
+struct ReadingTitleBlock: View {
+    let scope: ReadingScope
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(scope.title)
+                .font(.largeTitle.weight(.semibold))
+                .fontDesign(.serif)
+            if let first = scope.days.first?.date, let last = scope.days.last?.date, scope.days.count > 1 {
+                Text("\(first.formatted(date: .long, time: .omitted)) – \(last.formatted(date: .long, time: .omitted))")
+                    .foregroundStyle(.secondary)
+            }
+            if case .log(.fishing, _) = scope {
+                FishingTotals(days: scope.days)
+            }
+        }
+    }
+}
+
+/// One day: photo, title, place line, the user's words, photos, then the facts.
+struct ReadingDayView: View {
+    let day: JournalDay
+    private var system: MeasurementSystemChoice { Locale.current.measurementSystem == .us ? .us : .metric }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let cover = day.sortedPhotos.first(where: { $0.accepted && $0.isCover }) ?? day.sortedPhotos.first(where: \.accepted),
+               let image = cover.thumbnail.flatMap(PlatformImage.init(data:)) {
+                Image(platformImage: image)
+                    .resizable().scaledToFill()
+                    .frame(maxHeight: 360).clipped()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide).year()).uppercased())
+                    .font(.caption.weight(.semibold)).tracking(1.5)
+                    .foregroundStyle(.secondary)
+                Text(day.title.isEmpty ? day.activity.title : day.title)
+                    .font(.title.weight(.semibold)).fontDesign(.serif)
+                if !day.sortedVisits.isEmpty {
+                    Text(day.sortedVisits.compactMap(\.name).joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            if !day.entryPlainText.isEmpty {
+                Text(day.entry)
+                    .font(.body).fontDesign(.serif).lineSpacing(6)
+            } else if !day.summary.isEmpty {
+                Text(day.summary)
+                    .font(.body).fontDesign(.serif).italic().lineSpacing(6)
+            }
+            photoGrid
+            factsBlock
+        }
+    }
+
+    @ViewBuilder
+    private var photoGrid: some View {
+        let photos = day.sortedPhotos.filter { $0.accepted && !$0.isCover }
+        if !photos.isEmpty {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(photos) { photo in
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let image = photo.thumbnail.flatMap(PlatformImage.init(data:)) {
+                            Image(platformImage: image).resizable().scaledToFill()
+                                .frame(height: 180).clipped()
+                        }
+                        if !photo.caption.isEmpty {
+                            Text(photo.caption).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Only fields with values, as a two-column list; pins and catches as short lines.
+    @ViewBuilder
+    private var factsBlock: some View {
+        let specs = ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs
+        let rows: [(String, String)] = specs.compactMap { spec in
+            guard let value = day.fields[spec.id], let text = ReadingFormat.text(value, kind: spec.kind, system: system) else { return nil }
+            return (spec.label, text)
+        }
+        if !rows.isEmpty {
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
+                ForEach(rows, id: \.0) { row in
+                    GridRow {
+                        Text(row.0).foregroundStyle(.secondary)
+                        Text(row.1)
+                    }
+                }
+            }
+            .font(.callout)
+            .padding(.top, 8)
+        }
+        let sources = [day.conditions.weather?.source, day.conditions.water?.source, day.conditions.snow?.source].compactMap { $0 }
+        if !sources.isEmpty {
+            Text("Sources: " + sources.map { [$0.stationName, $0.attribution].compactMap { $0 }.joined(separator: ", ") }.joined(separator: "; "))
+                .font(.caption2).foregroundStyle(.tertiary)
+        }
+    }
+}
+
+/// Days, fish and species across a fishing log.
+private struct FishingTotals: View {
+    let days: [JournalDay]
+
+    var body: some View {
+        let catches = days.flatMap { day -> [Catch] in
+            if case .catches(let c) = day.fields["fishing.catches"] { c } else { [] }
+        }
+        let species = Dictionary(grouping: catches.filter { !$0.species.isEmpty }, by: \.species)
+            .map { ($0.key, $0.value.count) }.sorted { $0.1 > $1.1 }
+        HStack(spacing: 24) {
+            stat("\(days.count)", "days")
+            stat("\(catches.count)", "fish")
+            stat("\(species.count)", "species")
+        }
+        .padding(.top, 8)
+        if !species.isEmpty {
+            Text(species.map { "\($0.0) \($0.1)" }.joined(separator: " · "))
+                .font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(value).font(.title2.weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+enum ReadingFormat {
+    static func text(_ value: FieldValue, kind: FieldKind, system: MeasurementSystemChoice) -> String? {
+        switch value {
+        case .text(let s): return s.isEmpty ? nil : s
+        case .integer(let i): return "\(i)"
+        case .bool(let b): return b ? "Yes" : nil
+        case .people(let p): return p.isEmpty ? nil : p.formatted(.list(type: .and))
+        case .number(let v):
+            guard case .number(let unit) = kind else { return v.formatted() }
+            if unit == .duration {
+                return Duration.seconds(v).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+            }
+            let shown = Units.display(v, unit, system: system)
+            return "\(shown.value.formatted(.number.precision(.fractionLength(0...1)))) \(shown.symbol)"
+        case .catches(let c):
+            guard !c.isEmpty else { return nil }
+            return c.map { item in
+                [item.species.isEmpty ? "Fish" : item.species,
+                 item.lengthCm.map { let d = Units.display($0, .length, system: system); return "\(d.value.formatted(.number.precision(.fractionLength(0)))) \(d.symbol)" },
+                 item.method.isEmpty ? nil : "on \(item.method)",
+                 item.released ? nil : "kept"].compactMap { $0 }.joined(separator: " ")
+            }.joined(separator: "\n")
+        case .waypoints(let w):
+            let confirmed = w.filter { !$0.isSuggested }
+            guard !confirmed.isEmpty else { return nil }
+            return confirmed.map { p in
+                [p.name.isEmpty ? p.kind.title : p.name, p.grade.isEmpty ? nil : "(\(p.grade))", p.notes.isEmpty ? nil : "– \(p.notes)"]
+                    .compactMap { $0 }.joined(separator: " ")
+            }.joined(separator: "\n")
+        }
+    }
+}

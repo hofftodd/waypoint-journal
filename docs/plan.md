@@ -101,15 +101,36 @@ The providers above are shortcuts for places we know. Anywhere else (Christmas I
 flats, a new Otago river) the app researches the place itself. Nothing is hardcoded per
 place; what it learns is cached and reused nearby.
 
-**Models: Apple first.** All model calls go through `LanguageModelSession(model: some
-LanguageModel, ...)` behind `ResearchModelProvider` (`JournalPlatform`), tried in order:
-1. `PrivateCloudComputeLanguageModel` (iOS 27): larger Apple model on Private Cloud Compute;
-   no key; has a quota (`quotaUsage`), so the runner checks it and backs off on
-   `quotaLimitReached`.
-2. `SystemLanguageModel.default`: on device, small context; same pipeline, smaller chunks.
-3. Later, optional: a `LanguageModel` wrapping a small open-weights model (MLX on Mac, or the
-   user's own OpenAI-compatible server reached over Tailscale).
-Chunk sizes come from the model's `contextSize` at run time, never a constant.
+**Models: Apple first, then the user's own qwen models.** The research pipeline and the
+writer (title, summary, prompts) talk to one protocol in `JournalCore`, so they can be
+tested on Linux with a fake model and fixture pages:
+
+```swift
+public protocol ResearchModel: Sendable {
+    var id: String { get }                 // "apple.pcc", "apple.device", "openai:qwen3.8-flash-next"
+    /// Context window in tokens; the pipeline sizes chunks from it.
+    func contextTokens() async throws -> Int
+    /// One structured step: returns JSON matching `schema` (a JSON Schema object).
+    func respond(instructions: String, prompt: String, schema: JSONSchema) async throws -> Data
+}
+```
+`ResearchModelChain` tries models in the order below and moves on when one is
+unavailable, out of quota, can't reach its server, or returns JSON that fails the schema.
+1. `ApplePCCModel` (`JournalPlatform`): `PrivateCloudComputeLanguageModel` through
+   `LanguageModelSession(model:)`; `JSONSchema` → `DynamicGenerationSchema`, result
+   `GeneratedContent` → JSON. Checks `quotaUsage`; `quotaLimitReached` skips to the next.
+2. `AppleOnDeviceModel` (`JournalPlatform`): `SystemLanguageModel.default`, same mapping.
+3. `OpenAICompatibleModel` (`JournalCore`, URLSession only): the user's ai-swap server.
+   Settings: an ordered list of base URLs (LAN name first, Tailscale MagicDNS name next,
+   e.g. `http://studio.local:8080`, `http://studio.<tailnet>.ts.net:8080`; first that
+   answers wins, a failed connection moves to the next), a model id (default
+   `qwen3.8-flash-next`), and an API key in the Keychain. `POST /v1/chat/completions`
+   with `response_format: {type: "json_schema", json_schema: {name, schema, strict: true}}`;
+   if the server rejects `response_format`, retry once with the schema in the prompt and
+   parse the first JSON object in the reply. Timeouts are long (local models are slow);
+   requests run in the enrichment queue, never on the UI path.
+The user can reorder the chain or turn any model off in Settings ("Prefer my models" puts
+3 first). Each discovered fact and summary records which model produced it.
 
 **Search: keyless by default.** `SearchProvider` protocol (`JournalCore`, HTTP + parsing,
 tested with fixtures): Wikipedia geosearch and extracts, Wikivoyage, OpenStreetMap
