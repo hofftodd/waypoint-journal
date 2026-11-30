@@ -39,6 +39,9 @@ struct DayView: View {
         #else
         .sheet(isPresented: $writing) { WriteView(day: day).frame(minWidth: 720, minHeight: 560) }
         #endif
+        #if DEBUG
+        .task { if ProcessInfo.processInfo.arguments.contains("-openWrite") { writing = true } }
+        #endif
         .toolbar {
             NavigationLink { ReadingView(scope: .day(day)) } label: {
                 Label("Read", systemImage: "book")

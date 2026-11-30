@@ -32,13 +32,15 @@ public struct DaySignals: Codable, Hashable, Sendable {
     public var nearestGaugeMetres: Double?
     /// Free text the user has typed in the entry already, if any.
     public var userText: String?
+    /// Workouts from Apple Health that overlap the day.
+    public var workouts: [WorkoutSignal]
 
     public init(date: Date, coordinate: Coordinate? = nil, visits: [VisitSignal] = [], track: TrackSummary? = nil,
                 motion: [MotionKind: Double] = [:], photoLabels: [String: Double] = [:],
-                nearestGaugeMetres: Double? = nil, userText: String? = nil) {
+                nearestGaugeMetres: Double? = nil, userText: String? = nil, workouts: [WorkoutSignal] = []) {
         self.date = date; self.coordinate = coordinate; self.visits = visits; self.track = track
         self.motion = motion; self.photoLabels = photoLabels; self.nearestGaugeMetres = nearestGaugeMetres
-        self.userText = userText
+        self.userText = userText; self.workouts = workouts
     }
 
     /// Month 1–12 in the day's hemisphere sense: winter is Dec–Feb north, Jun–Aug south.

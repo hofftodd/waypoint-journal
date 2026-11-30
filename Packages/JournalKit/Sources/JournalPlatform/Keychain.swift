@@ -48,8 +48,27 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
     public var serverModel = "qwen3.8-flash-next"
     public var capture: CaptureLevel = .placesOnly
     public var stopRecordingAtBattery = 0.20
+    /// Read workouts (type, route, distance, climb, heart rate) from Apple Health.
+    public var useHealthWorkouts = true
 
     public init() {}
+
+    /// Every key is optional, so settings saved by an older build keep their values when a
+    /// newer one adds a setting (the synthesized decoder would throw and reset them all).
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = IntelligenceSettings()
+        discovery = try c.decodeIfPresent(DiscoveryMode.self, forKey: .discovery) ?? d.discovery
+        useApplePCC = try c.decodeIfPresent(Bool.self, forKey: .useApplePCC) ?? d.useApplePCC
+        useAppleOnDevice = try c.decodeIfPresent(Bool.self, forKey: .useAppleOnDevice) ?? d.useAppleOnDevice
+        useOwnServer = try c.decodeIfPresent(Bool.self, forKey: .useOwnServer) ?? d.useOwnServer
+        preferOwnServer = try c.decodeIfPresent(Bool.self, forKey: .preferOwnServer) ?? d.preferOwnServer
+        serverURLs = try c.decodeIfPresent([String].self, forKey: .serverURLs) ?? d.serverURLs
+        serverModel = try c.decodeIfPresent(String.self, forKey: .serverModel) ?? d.serverModel
+        capture = try c.decodeIfPresent(CaptureLevel.self, forKey: .capture) ?? d.capture
+        stopRecordingAtBattery = try c.decodeIfPresent(Double.self, forKey: .stopRecordingAtBattery) ?? d.stopRecordingAtBattery
+        useHealthWorkouts = try c.decodeIfPresent(Bool.self, forKey: .useHealthWorkouts) ?? d.useHealthWorkouts
+    }
 
     public static let apiKeyAccount = "model-server-api-key"
     private static let defaultsKey = "IntelligenceSettings"

@@ -13,44 +13,61 @@ struct WriteView: View {
     @State private var saveTask: Task<Void, Never>?
 
     var body: some View {
-        NavigationStack {
-            TextEditor(text: $text, selection: $selection)
-                .font(.body)
-                .fontDesign(.serif)
-                .lineSpacing(6)
-                .scrollContentBackground(.hidden)
-                .frame(maxWidth: 680)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal)
-                .overlay(alignment: .topLeading) {
-                    if text.characters.isEmpty {
-                        Text(day.writingPrompts.first ?? "How was today?")
-                            .font(.body).fontDesign(.serif)
-                            .foregroundStyle(.tertiary)
-                            .padding(.horizontal, 22).padding(.top, 8)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .onChange(of: text) { scheduleSave() }
-                .inspector(isPresented: $showingFacts) {
+        // A plain layout on purpose: a NavigationStack with an inspector inside a sheet drew
+        // an empty editor on macOS.
+        VStack(spacing: 0) {
+            header
+            Divider()
+            HStack(spacing: 0) {
+                editor
+                if showingFacts {
+                    Divider()
                     DayFactsPanel(day: day) { insert($0) }
-                        .inspectorColumnWidth(min: 260, ideal: 320)
+                        .frame(width: 300)
                 }
-                .navigationTitle(day.date.formatted(.dateTime.weekday(.wide).month().day()))
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { save(); dismiss() }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Day", systemImage: "sidebar.right") { showingFacts.toggle() }
-                    }
-                }
+            }
         }
+        .background(.background)
         .onAppear { text = day.entry }
         .onDisappear { save() }
+    }
+
+    private var header: some View {
+        HStack {
+            Text(day.date.formatted(.dateTime.weekday(.wide).month().day()))
+                .font(.headline)
+            Spacer()
+            Button(showingFacts ? "Hide day" : "Day", systemImage: "sidebar.right") {
+                withAnimation { showingFacts.toggle() }
+            }
+            Button("Done") { save(); dismiss() }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+    }
+
+    private var editor: some View {
+        TextEditor(text: $text, selection: $selection)
+            .font(.body)
+            .fontDesign(.serif)
+            .lineSpacing(6)
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal)
+            .padding(.top, 8)
+            .frame(maxWidth: 720, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topLeading) {
+                if text.characters.isEmpty {
+                    Text(day.writingPrompts.first ?? "How was today?")
+                        .font(.body).fontDesign(.serif)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 22).padding(.top, 8)
+                        .allowsHitTesting(false)
+                }
+            }
+            .onChange(of: text) { scheduleSave() }
     }
 
     private func insert(_ snippet: String) {

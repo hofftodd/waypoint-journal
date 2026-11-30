@@ -27,6 +27,44 @@ struct ActivityInferenceTests {
         #expect(ActivityInference.guesses(s).first?.kind == .fishing)
     }
 
+    @Test func cyclingWorkoutOutweighsPhotosAndWalking() {
+        let start = december.addingTimeInterval(9 * 3600)
+        let ride = WorkoutSignal(kind: .biking, name: "Cycling", start: start, end: start.addingTimeInterval(3 * 3600),
+                                 distanceMetres: 62_000)
+        let s = DaySignals(date: december, coordinate: here, motion: [.walking: 3 * 3600],
+                           photoLabels: ["hiking": 0.9, "mountain": 0.8], workouts: [ride])
+        let top = ActivityInference.guesses(s).first!
+        #expect(top.kind == .biking)
+        #expect(top.reasons.contains("Cycling workout, 3.0 h, 62.0 km"))
+    }
+
+    @Test func shortOrUntypedWorkoutsAreIgnored() {
+        let start = december.addingTimeInterval(9 * 3600)
+        let s = DaySignals(date: december, coordinate: here, workouts: [
+            WorkoutSignal(kind: .hiking, name: "Hiking", start: start, end: start.addingTimeInterval(10 * 60)),
+            WorkoutSignal(kind: nil, name: "Yoga", start: start, end: start.addingTimeInterval(3600)),
+        ])
+        #expect(ActivityInference.guesses(s).first?.kind == .travel)
+    }
+
+    @Test func workoutTotalsAddUpOneActivity() {
+        let start = december.addingTimeInterval(9 * 3600)
+        let totals = WorkoutTotals([
+            WorkoutSignal(kind: .hiking, name: "Hiking", start: start, end: start.addingTimeInterval(3600),
+                          distanceMetres: 4000, elevationGainMetres: 300, averageHeartRate: 120, maxHeartRate: 150),
+            WorkoutSignal(kind: .hiking, name: "Hiking", start: start.addingTimeInterval(7200), end: start.addingTimeInterval(4 * 3600),
+                          distanceMetres: 6000, averageHeartRate: 105, maxHeartRate: 160),
+            WorkoutSignal(kind: .biking, name: "Cycling", start: start, end: start.addingTimeInterval(3600), distanceMetres: 20_000),
+        ], kind: .hiking)!
+        #expect(totals.count == 2)
+        #expect(totals.distanceMetres == 10_000)
+        #expect(totals.elevationGainMetres == 300)
+        #expect(totals.averageHeartRate == 110)      // (120·1 h + 105·2 h) / 3 h
+        #expect(totals.maxHeartRate == 160)
+        #expect(totals.activeEnergyKcal == nil)
+        #expect(WorkoutTotals([], kind: .hiking) == nil)
+    }
+
     @Test func riverSpeedTrackIsRafting() {
         var track = TrackSummary(); track.movingTimeSeconds = 5 * 3600; track.averageMovingSpeedMPS = 2.0
         track.elevationGainMetres = 20; track.distanceMetres = 36_000

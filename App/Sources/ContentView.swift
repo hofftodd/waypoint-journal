@@ -90,6 +90,14 @@ struct ContentView: View {
                      : "Kept days move out of the trip. Deleted days are removed on all your devices. This can't be undone.")
             }
         }
+        #if DEBUG
+        // `-openWrite`: select the newest day and open its writer, for screenshots.
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("-openWrite") {
+                if allDays.isEmpty { addToday() } else { selection = .day(allDays[0].id) }
+            }
+        }
+        #endif
         .sheet(isPresented: $showingSettings) {
             NavigationStack {
                 SettingsView()

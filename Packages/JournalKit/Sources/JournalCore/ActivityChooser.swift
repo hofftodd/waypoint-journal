@@ -42,6 +42,11 @@ public enum ActivityChooser {
         if !signals.photoLabels.isEmpty {
             lines.append("Photo contents: " + signals.photoLabels.sorted { $0.value > $1.value }.prefix(10).map(\.key).joined(separator: ", "))
         }
+        if !signals.workouts.isEmpty {
+            lines.append("Apple Health workouts (recorded by the user): " + signals.workouts.map {
+                "\($0.name) \(Int($0.durationSeconds / 60)) min" + ($0.distanceMetres.map { String(format: ", %.1f km", $0 / 1000) } ?? "")
+            }.joined(separator: "; "))
+        }
         if let g = signals.nearestGaugeMetres { lines.append("Nearest river gauge: \(Int(g)) m") }
         lines.append("Rule scores: " + guesses.prefix(4).map { "\($0.kind.rawValue) \(String(format: "%.2f", $0.confidence)) (\($0.reasons.joined(separator: ", ")))" }.joined(separator: "; "))
 

@@ -32,6 +32,7 @@ final class AppModel {
         recorder.stopAtBattery = settings.stopRecordingAtBattery
         queueRecentDays()
         Task {
+            await HealthWorkouts.requestAuthorization()   // asks once; silent after that
             await buildRecentDrafts()
             await enrichment.runDue()
             await scheduleNightPrompts()

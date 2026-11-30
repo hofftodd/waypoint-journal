@@ -25,6 +25,19 @@ struct SettingsView: View {
                 Text("Places only uses cell and Wi-Fi to note where you stop, with very little battery. It mostly stops without cell signal, so start a multi-day recording for river and backcountry trips; GPS works without signal.")
             }
 
+            if HealthWorkouts.isAvailable {
+                Section {
+                    Toggle("Use workouts from Apple Health", isOn: $settings.useHealthWorkouts)
+                        .onChange(of: settings.useHealthWorkouts) { _, on in
+                            if on { Task { await HealthWorkouts.requestAuthorization() } }
+                        }
+                } header: {
+                    Text("Apple Health")
+                } footer: {
+                    Text("Hikes, rides, ski days and paddles you record on Apple Watch fill in the day: the route, distance, climb, heart rate and energy, and the activity. Read only; nothing is written to Health.")
+                }
+            }
+
             Section {
                 Picker("Look up facts", selection: $settings.discovery) {
                     Text("Automatically").tag(IntelligenceSettings.DiscoveryMode.automatic)

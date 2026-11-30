@@ -54,6 +54,7 @@ targets:
         NSLocationWhenInUseUsageDescription: Waypoint Journal records where you go so it can draft each day's entry with places, weather and conditions.
         NSLocationAlwaysAndWhenInUseUsageDescription: With Always access, Waypoint Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.
         NSPhotoLibraryUsageDescription: Waypoint Journal suggests the best photos from each day for your entry. Photos stay in your library.
+        NSHealthShareUsageDescription: Waypoint Journal reads your workouts (type, route, distance, climb, heart rate and energy) to fill in hikes, rides and other days. It never writes to Health.
         NSMotionUsageDescription: Waypoint Journal uses motion activity to tell walking, cycling and driving apart when it guesses the day's activity.
         UIBackgroundModes: [location, fetch, remote-notification, processing]
         BGTaskSchedulerPermittedIdentifiers: [com.hoffmannet.WaypointJournal.enrich]
@@ -63,3 +64,7 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.travel
         ENABLE_PREVIEWS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # iOS signs with its own file: the Mac one plus HealthKit (Health is iPhone/iPad only).
+        # Keep App/WaypointJournal-iOS.entitlements in step with the entitlements above.
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": App/WaypointJournal-iOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": App/WaypointJournal-iOS.entitlements

@@ -19,6 +19,8 @@ public struct DraftBuilder {
 
     public func build(_ day: JournalDay) async {
         let context = container.mainContext
+        // Apple Health first: a workout's route becomes recorded fixes for everything below.
+        let workouts = await HealthWorkouts.workouts(for: day, in: context)
         let points = DaySignalsBuilder.samples(for: day, in: context)
 
         // Track: summary from the day's fixes; a recorded track wins over sparse background fixes.
@@ -32,7 +34,8 @@ public struct DraftBuilder {
         // Activity: on-device model with rules as evidence (never overrides the user's pick).
         if day.activitySource != .user {
             let photos = await PhotoScanner().candidates(in: day.interval)
-            let signals = await DaySignalsBuilder.signals(for: day, photos: photos, in: context)
+            var signals = await DaySignalsBuilder.signals(for: day, photos: photos, in: context)
+            signals.workouts = workouts
             day.activityGuesses = ActivityInference.guesses(signals)
             if let choice = await ActivityChooser.choose(signals, using: IntelligenceSettings.load().modelChain()) {
                 day.suggestActivity(choice.kind, source: choice.decidedBy == "rules" ? .rules : .ai, reason: choice.reason)
@@ -41,6 +44,7 @@ public struct DraftBuilder {
         }
 
         fillTrackFields(day)
+        fillWorkoutFields(day, workouts: workouts)
         try? context.save()
         enrichment.enqueue(for: day)
     }
@@ -80,6 +84,24 @@ public struct DraftBuilder {
     }
 
     /// Distance, climbing, runs etc. into fields the user hasn't edited.
+    /// Workout numbers for the day's activity. The watch's distance and barometric climb
+    /// replace what the phone's fixes worked out; values the user typed are never touched.
+    func fillWorkoutFields(_ day: JournalDay, workouts: [WorkoutSignal]) {
+        guard let totals = WorkoutTotals(workouts, kind: day.activity) else { return }
+        var values = day.fields
+        for spec in ActivityCatalog.fields(for: day.activity) {
+            let v: FieldValue? = switch spec.source {
+            case .trackDistance: totals.distanceMetres.map { .number($0) }
+            case .elevationGain: totals.elevationGainMetres.map { .number($0) }
+            case .averageHeartRate: totals.averageHeartRate.map { .integer(Int($0.rounded())) }
+            case .activeEnergy: totals.activeEnergyKcal.map { .integer(Int($0.rounded())) }
+            default: nil
+            }
+            if let v { values.setAutomatically(spec.id, v) }
+        }
+        day.fields = values
+    }
+
     func fillTrackFields(_ day: JournalDay) {
         guard let t = day.trackSummary else { return }
         var values = day.fields

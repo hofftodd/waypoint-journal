@@ -35,6 +35,14 @@ public enum ActivityInference {
             }
         }
 
+        // Workouts: the user said what they were doing, so this outweighs everything else.
+        for w in s.workouts where w.durationSeconds >= 20 * 60 {
+            guard let kind = w.kind else { continue }
+            var why = "\(w.name) workout, \(hours(w.durationSeconds))"
+            if let d = w.distanceMetres, d > 0 { why += String(format: ", %.1f km", d / 1000) }
+            add(kind, 4 + min(w.durationSeconds / 3600, 4) * 0.5, why)
+        }
+
         // Movement.
         let walking = s.motion[.walking, default: 0] + s.motion[.running, default: 0]
         let cycling = s.motion[.cycling, default: 0]
