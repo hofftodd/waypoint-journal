@@ -24,6 +24,8 @@ public final class PlaceVisit {
     public var coordinate: Coordinate { Coordinate(latitude: latitude, longitude: longitude) }
     /// The name once looked up, coordinates until then (offline).
     public var displayName: String { name ?? coordinate.formatted }
+    /// Entered by the user (JournalDay.setLocationByUser) rather than recorded: no times.
+    public var isEnteredByUser: Bool { arrival == nil && departure == nil }
     public var duration: TimeInterval? {
         guard let arrival, let departure else { return nil }
         return departure.timeIntervalSince(arrival)

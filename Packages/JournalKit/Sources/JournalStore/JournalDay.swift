@@ -183,6 +183,24 @@ public final class JournalDay {
         set { latitude = newValue?.latitude; longitude = newValue?.longitude; touch() }
     }
 
+    /// Sets where the day happened by hand (docs/plan.md, Capture → Manual location): the
+    /// day's coordinate, and a named stop for it. A stop with no arrival or departure is the
+    /// user's; setting the location again replaces it. Recorded visits are left alone.
+    public func setLocationByUser(_ coordinate: Coordinate, name: String?) {
+        self.coordinate = coordinate
+        for visit in visits ?? [] where visit.isEnteredByUser {
+            visits?.removeAll { $0 === visit }
+            visit.modelContext?.delete(visit)
+        }
+        let visit = PlaceVisit(coordinate: coordinate, arrival: nil, departure: nil)
+        visit.name = name?.isEmpty == false ? name : nil
+        if visits == nil { visits = [] }
+        visits?.append(visit)
+    }
+
+    /// The stop the user entered with `setLocationByUser`, if any.
+    public var userLocation: PlaceVisit? { (visits ?? []).first(where: \.isEnteredByUser) }
+
     public var sortedVisits: [PlaceVisit] { (visits ?? []).sorted { ($0.arrival ?? .distantPast) < ($1.arrival ?? .distantPast) } }
     public var sortedPhotos: [JournalPhoto] { (photos ?? []).sorted { $0.order < $1.order } }
 

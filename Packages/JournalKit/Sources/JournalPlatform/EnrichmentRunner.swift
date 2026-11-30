@@ -55,6 +55,17 @@ public final class EnrichmentRunner {
         if isOnline { Task { await runDue() } }
     }
 
+    /// The day moved (the user set its location): drop its queued lookups and conditions
+    /// from the old place and look everything up again for the new one.
+    public func requeue(for day: JournalDay) {
+        let context = container.mainContext
+        let dayID = day.id
+        try? context.delete(model: EnrichmentTask.self, where: #Predicate { $0.dayID == dayID })
+        day.conditions = ConditionsSnapshot()
+        try? context.save()
+        enqueue(for: day)
+    }
+
     /// Run every task that is due, oldest first. Failures back off (EnrichmentTask.recordFailure).
     public func runDue() async {
         guard !running else { return }

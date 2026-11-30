@@ -64,6 +64,7 @@ struct DayView: View {
                 .font(.title2.weight(.semibold))
             Text(day.date.formatted(date: .complete, time: .omitted))
                 .foregroundStyle(.secondary)
+            DayLocationRow(day: day) { model.enrichment.requeue(for: day) }
             if let trip = day.trip {
                 Button {
                     select?(.trip(trip.id))
@@ -76,8 +77,8 @@ struct DayView: View {
                 .disabled(select == nil)
                 .accessibilityHint("Opens the trip")
             }
-            if !day.sortedVisits.isEmpty {
-                Text(day.sortedVisits.map(\.displayName).joined(separator: " · "))
+            if day.sortedVisits.contains(where: { !$0.isEnteredByUser }) {
+                Text(day.sortedVisits.filter { !$0.isEnteredByUser }.map(\.displayName).joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
