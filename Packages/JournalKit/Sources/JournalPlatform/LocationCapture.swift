@@ -73,7 +73,7 @@ public final class PlaceCapture: NSObject, CLLocationManagerDelegate {
     #if os(iOS)
     private func save(_ v: VisitFix) {
         let context = container.mainContext
-        let day = DayStore.day(for: v.arrival ?? v.departure ?? .now, in: context)
+        guard let day = DayStore.automaticDay(for: v.arrival ?? v.departure ?? .now, in: context) else { return }
         // A visit is reported on arrival (departure unknown) and again on departure: update in place.
         let existing = (day.visits ?? []).first {
             $0.coordinate.distance(to: v.coordinate) < 100 && $0.arrival == v.arrival
@@ -196,7 +196,19 @@ public final class ActivityRecorder {
 /// Finds or creates the `JournalDay` for a date (the local day), filing it into a trip.
 @MainActor
 public enum DayStore {
+    /// For something the user did (adding the day, dropping a pin): creates the day even
+    /// if they deleted it before, and stops skipping that date.
     public static func day(for date: Date, in context: ModelContext) -> JournalDay {
+        DismissedDays.remove(date)
+        return findOrCreate(date, in: context)
+    }
+
+    /// For capture and the daily drafts: nil when the user deleted this date's day.
+    public static func automaticDay(for date: Date, in context: ModelContext) -> JournalDay? {
+        DismissedDays.contains(date) ? nil : findOrCreate(date, in: context)
+    }
+
+    private static func findOrCreate(_ date: Date, in context: ModelContext) -> JournalDay {
         let start = Calendar.current.startOfDay(for: date)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
         let descriptor = FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= start && $0.date < end })

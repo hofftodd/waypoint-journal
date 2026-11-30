@@ -16,6 +16,7 @@ struct ContentView: View {
     @Query private var allTrips: [Trip]
     @State private var selection: SidebarItem?
     @State private var showingSettings = false
+    @State private var pendingDelete: SidebarRow?
 
     /// Top-level trips and loose days, newest first.
     private var topLevel: [SidebarRow] {
@@ -29,7 +30,7 @@ struct ContentView: View {
             List(selection: $selection) {
                 NeedsYouView { selection = $0 }
                 ForEach(topLevel) { row in
-                    SidebarRowView(row: row)
+                    SidebarRowView(row: row, delete: { pendingDelete = $0 })
                 }
             }
             .navigationTitle("Journal")
@@ -46,16 +47,48 @@ struct ContentView: View {
         } detail: {
             // Its own stack, so Read (and other pushes) get a Back button; reset per selection.
             NavigationStack {
-                switch selection {
-                case .day(let id):
-                    if let day = allDays.first(where: { $0.id == id }) { DayView(day: day) }
-                case .trip(let id):
-                    if let trip = allTrips.first(where: { $0.id == id }) { TripView(trip: trip, select: { selection = $0 }) }
-                case nil:
-                    ContentUnavailableView("Nothing selected", systemImage: "book.closed")
+                Group {
+                    switch selection {
+                    case .day(let id):
+                        if let day = allDays.first(where: { $0.id == id }) { DayView(day: day) }
+                    case .trip(let id):
+                        if let trip = allTrips.first(where: { $0.id == id }) { TripView(trip: trip, select: { selection = $0 }) }
+                    case nil:
+                        ContentUnavailableView("Nothing selected", systemImage: "book.closed")
+                    }
+                }
+                .toolbar {
+                    if let row = selectedRow {
+                        ToolbarItem(placement: .secondaryAction) {
+                            Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = row }
+                        }
+                    }
                 }
             }
             .id(selection)
+        }
+        .confirmationDialog(deleteTitle, isPresented: Binding { pendingDelete != nil } set: { if !$0 { pendingDelete = nil } },
+                            titleVisibility: .visible, presenting: pendingDelete) { row in
+            switch row {
+            case .day(let day):
+                Button("Delete Day", role: .destructive) { deleteDay(day) }
+            case .trip(let trip):
+                if trip.allDays.isEmpty {
+                    Button("Delete Trip", role: .destructive) { deleteTrip(trip, keepingDays: true) }
+                } else {
+                    Button("Delete Trip, Keep Its Days") { deleteTrip(trip, keepingDays: true) }
+                    Button("Delete Trip and Its \(trip.allDays.count) Days", role: .destructive) { deleteTrip(trip, keepingDays: false) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { row in
+            switch row {
+            case .day: Text("Its writing, photos and details are deleted on all your devices. This can't be undone.")
+            case .trip(let trip):
+                Text(trip.allDays.isEmpty
+                     ? "This can't be undone."
+                     : "Kept days move out of the trip. Deleted days are removed on all your devices. This can't be undone.")
+            }
         }
         .sheet(isPresented: $showingSettings) {
             NavigationStack {
@@ -70,7 +103,35 @@ struct ContentView: View {
         }
     }
 
+    private var selectedRow: SidebarRow? {
+        switch selection {
+        case .day(let id): allDays.first { $0.id == id }.map(SidebarRow.day)
+        case .trip(let id): allTrips.first { $0.id == id }.map(SidebarRow.trip)
+        case nil: nil
+        }
+    }
+
+    private var deleteTitle: String {
+        switch pendingDelete {
+        case .day(let day): "Delete \(day.title.isEmpty ? day.date.formatted(date: .abbreviated, time: .omitted) : day.title)?"
+        case .trip(let trip): "Delete \(trip.name.isEmpty ? "this trip" : trip.name)?"
+        case nil: ""
+        }
+    }
+
+    private func deleteDay(_ day: JournalDay) {
+        if selection == .day(day.id) { selection = nil }
+        JournalDeletion.delete(day, in: context)
+    }
+
+    private func deleteTrip(_ trip: Trip, keepingDays: Bool) {
+        if case .trip = selection { selection = nil }
+        if !keepingDays, case .day(let id) = selection, trip.allDays.contains(where: { $0.id == id }) { selection = nil }
+        JournalDeletion.delete(trip, keepingDays: keepingDays, in: context)
+    }
+
     private func addToday() {
+        DismissedDays.remove(.now)
         let start = Calendar.current.startOfDay(for: .now)
         if let existing = allDays.first(where: { $0.date == start }) {
             selection = .day(existing.id)
@@ -116,20 +177,34 @@ enum SidebarRow: Identifiable {
 
 private struct SidebarRowView: View {
     let row: SidebarRow
+    let delete: (SidebarRow) -> Void
 
     var body: some View {
         switch row {
         case .day(let day):
             DayRow(day: day).tag(row.id)
+                .contextMenu { deleteButton }
+                .swipeActions { swipeDelete }
         case .trip(let trip):
             DisclosureGroup {
                 ForEach(SidebarRow.children(of: trip)) { child in
-                    SidebarRowView(row: child)
+                    SidebarRowView(row: child, delete: delete)
                 }
             } label: {
                 TripRow(trip: trip).tag(row.id)
+                    .contextMenu { deleteButton }
+                    .swipeActions { swipeDelete }
             }
         }
+    }
+
+    /// No destructive role here: that would remove the row before the confirmation.
+    private var swipeDelete: some View {
+        Button("Delete", systemImage: "trash") { delete(row) }.tint(.red)
+    }
+
+    private var deleteButton: some View {
+        Button("Delete", systemImage: "trash", role: .destructive) { delete(row) }
     }
 }
 
