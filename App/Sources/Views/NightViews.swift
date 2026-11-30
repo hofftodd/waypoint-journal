@@ -21,14 +21,15 @@ struct NightSection: View {
                         }
                         Spacer()
                         if stay.needsUser || stay.needsConfirmation {
-                            Text(stay.needsConfirmation ? "Confirm" : "Name it")
+                            Text(stay.needsConfirmation ? "Is this right?" : "Name it")
                                 .font(.caption.bold()).foregroundStyle(.tint)
                         }
                     }
                 }
                 .buttonStyle(.plain)
             } else {
-                Button("Where did you stay tonight?", systemImage: "tent") { editing = true }
+                Button(Calendar.current.isDateInToday(day.date) ? "Where are you staying tonight?" : "Where did you stay that night?",
+                       systemImage: "tent") { editing = true }
             }
         } header: {
             Text("Night")
@@ -139,7 +140,7 @@ struct NeedsYouView: View {
             Section {
                 ForEach(pending) { day in
                     Button { select(.day(day.id)) } label: {
-                        Label("\(day.date.formatted(.dateTime.month().day())): \(day.overnight?.needsConfirmation == true ? "confirm camp" : "where did you stay?")",
+                        Label("\(day.date.formatted(.dateTime.month().day())): \(day.overnight?.needsConfirmation == true ? "is this where you stayed?" : "where did you stay?")",
                               systemImage: "tent")
                     }
                 }
