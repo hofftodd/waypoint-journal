@@ -1,0 +1,64 @@
+import Foundation
+import SwiftData
+#if os(iOS)
+import CoreMotion
+#endif
+import JournalCore
+import JournalStore
+
+/// Gathers the evidence for a day's activity guess (docs/plan.md, Activity choice).
+@MainActor
+public enum DaySignalsBuilder {
+    /// The day's raw fixes, oldest first, from the device-only store.
+    public static func samples(for day: JournalDay, in context: ModelContext) -> [TrackPoint] {
+        let start = day.interval.start, end = day.interval.end
+        let descriptor = FetchDescriptor<LocationSample>(
+            predicate: #Predicate { $0.timestamp >= start && $0.timestamp < end },
+            sortBy: [SortDescriptor(\.timestamp)])
+        return ((try? context.fetch(descriptor)) ?? []).map(\.trackPoint)
+    }
+
+    public static func signals(for day: JournalDay, photos: [PhotoCandidate], in context: ModelContext) async -> DaySignals {
+        let points = samples(for: day, in: context)
+        let track = points.count >= 10 ? TrackAnalysis.summarize(points) : day.trackSummary
+        var labels: [String: Double] = [:]
+        for photo in photos { labels.merge(photo.labels, uniquingKeysWith: max) }
+        return DaySignals(
+            date: day.date,
+            coordinate: day.coordinate,
+            visits: day.sortedVisits.map {
+                VisitSignal(name: $0.name, poiCategory: $0.poiCategory, durationSeconds: $0.duration ?? 0, coordinate: $0.coordinate)
+            },
+            track: track,
+            motion: await motion(in: day.interval),
+            photoLabels: labels,
+            nearestGaugeMetres: day.conditions.water?.source.distanceMetres
+                ?? day.coordinate.flatMap { c in day.conditions.water.map { c.distance(to: $0.gauge.coordinate) } },
+            userText: day.entryPlainText.isEmpty ? nil : String(day.entryPlainText.prefix(2000))
+        )
+    }
+
+    /// Seconds per motion type from CoreMotion's history (kept by iOS for 7 days).
+    static func motion(in interval: DateInterval) async -> [MotionKind: Double] {
+        #if os(iOS)
+        guard CMMotionActivityManager.isActivityAvailable() else { return [:] }
+        let manager = CMMotionActivityManager()
+        let activities: [CMMotionActivity] = await withCheckedContinuation { continuation in
+            manager.queryActivityStarting(from: interval.start, to: interval.end, to: .main) { list, _ in
+                continuation.resume(returning: list ?? [])
+            }
+        }
+        var totals: [MotionKind: Double] = [:]
+        for (a, next) in zip(activities, activities.dropFirst() + [nil]) where a.confidence != .low {
+            let end = next?.startDate ?? min(interval.end, .now)
+            let seconds = max(0, min(end.timeIntervalSince(a.startDate), 3 * 3600))
+            let kind: MotionKind = a.cycling ? .cycling : a.automotive ? .automotive : a.running ? .running
+                : a.walking ? .walking : a.stationary ? .stationary : .unknown
+            totals[kind, default: 0] += seconds
+        }
+        return totals
+        #else
+        return [:]
+        #endif
+    }
+}
