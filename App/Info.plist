@@ -30,6 +30,8 @@
 	<string>public.app-category.travel</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Waypoint Journal reads your workouts (type, route, distance, climb, heart rate and energy) to fill in hikes, rides and other days. It never writes to Health.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Waypoint Journal only reads your workouts; it never writes to Health.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>With Always access, Waypoint Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

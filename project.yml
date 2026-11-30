@@ -55,6 +55,7 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: With Always access, Waypoint Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.
         NSPhotoLibraryUsageDescription: Waypoint Journal suggests the best photos from each day for your entry. Photos stay in your library.
         NSHealthShareUsageDescription: Waypoint Journal reads your workouts (type, route, distance, climb, heart rate and energy) to fill in hikes, rides and other days. It never writes to Health.
+        NSHealthUpdateUsageDescription: Waypoint Journal only reads your workouts; it never writes to Health.
         NSMotionUsageDescription: Waypoint Journal uses motion activity to tell walking, cycling and driving apart when it guesses the day's activity.
         UIBackgroundModes: [location, fetch, remote-notification, processing]
         BGTaskSchedulerPermittedIdentifiers: [com.hoffmannet.WaypointJournal.enrich]
