@@ -79,7 +79,11 @@ struct DayPhotosSection: View {
             Text("Photos")
         } footer: {
             if !accepted.isEmpty {
+                #if os(macOS)
+                Text("Right-click a photo to star it, feature it or remove it.")
+                #else
                 Text("Touch and hold a photo to star it, feature it or remove it.")
+                #endif
             }
         }
         .onChange(of: picked) {
@@ -117,7 +121,8 @@ struct PhotoTile: View {
             .foregroundStyle(.white).shadow(radius: 2)
         }
         .overlay(alignment: .bottom) {
-            TextField("Caption", text: $photo.caption)
+            TextField("Caption", text: $photo.caption, prompt: Text("Caption"))
+                .labelsHidden()
                 .font(.caption2).lineLimit(1)
                 .padding(.horizontal, 4).padding(.vertical, 2)
                 .background(.thinMaterial, in: .rect(cornerRadius: 4))

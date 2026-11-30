@@ -89,8 +89,8 @@ struct NightSheet: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    TextField("e.g. Lower Cache Bar", text: $name)
-                    TextField("Notes: water, shade, sandflies…", text: $notes, axis: .vertical)
+                    TextField("Name", text: $name, prompt: Text("e.g. Lower Cache Bar")).labelsHidden()
+                    TextField("Notes", text: $notes, prompt: Text("Notes: water, shade, sandflies…"), axis: .vertical).labelsHidden()
                 }
                 if !recentNames.isEmpty {
                     Section("Used on this trip") {

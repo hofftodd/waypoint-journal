@@ -13,6 +13,13 @@ struct WriteView: View {
     @State private var previewing = false
     @State private var showingFacts = false
     @State private var saveTask: Task<Void, Never>?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// On a phone the day panel is a sheet; beside the editor it would leave no room to write.
+    private var panelBesideEditor: Bool { sizeClass == .regular }
+    #else
+    private let panelBesideEditor = true
+    #endif
 
     var body: some View {
         // A plain layout on purpose: a NavigationStack with an inspector inside a sheet drew
@@ -35,7 +42,7 @@ struct WriteView: View {
                         editor
                     }
                 }
-                if showingFacts {
+                if showingFacts && panelBesideEditor {
                     Divider()
                     DayFactsPanel(day: day) { insert($0) }
                         .frame(width: 300)
@@ -43,6 +50,14 @@ struct WriteView: View {
             }
         }
         .background(.background)
+        .sheet(isPresented: Binding { showingFacts && !panelBesideEditor } set: { showingFacts = $0 }) {
+            NavigationStack {
+                DayFactsPanel(day: day) { insert($0); showingFacts = false }
+                    .navigationTitle("The day")
+                    .toolbar { Button("Close") { showingFacts = false } }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .onAppear { text = day.entryMarkdown }
         .onDisappear { save() }
     }

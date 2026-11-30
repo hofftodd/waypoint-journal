@@ -13,7 +13,7 @@ struct TripView: View {
         Form {
             Section {
                 FeaturedHeader(photo: trip.featuredPhoto)
-                TextField("Trip name", text: $trip.name).font(.title2.weight(.semibold))
+                TextField("Trip name", text: $trip.name, prompt: Text("Trip name")).labelsHidden().font(.title2.weight(.semibold))
                 if !trip.path.dropLast().isEmpty {
                     Text("Part of " + trip.path.dropLast().map(\.name).joined(separator: " › "))
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -33,11 +33,12 @@ struct TripView: View {
                 ) { trip.featuredPhoto = $0 }
             }
             Section("About this trip") {
-                TextField("Write about the trip as a whole", text: Binding {
+                TextField("About this trip", text: Binding {
                     trip.entryMarkdown
                 } set: {
                     trip.entryMarkdown = $0
-                }, axis: .vertical)
+                }, prompt: Text("Write about the trip as a whole (Markdown)"), axis: .vertical)
+                .labelsHidden()
                 .lineLimit(3...12)
                 .fontDesign(.serif)
                 if !trip.summary.isEmpty {

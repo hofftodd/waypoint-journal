@@ -34,8 +34,13 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Journal")
+            .navigationSplitViewColumnWidth(min: 220, ideal: 270)
+            .onReceive(NotificationCenter.default.publisher(for: .newDay)) { _ in addToday() }
+            .onReceive(NotificationCenter.default.publisher(for: .newTrip)) { _ in addTrip() }
             .toolbar {
+                #if os(iOS)
                 Button("Settings", systemImage: "gear") { showingSettings = true }
+                #endif
                 RecordingControls()
                 Menu {
                     Button("Today", systemImage: "calendar", action: addToday)
@@ -50,7 +55,7 @@ struct ContentView: View {
                 Group {
                     switch selection {
                     case .day(let id):
-                        if let day = allDays.first(where: { $0.id == id }) { DayView(day: day) }
+                        if let day = allDays.first(where: { $0.id == id }) { DayView(day: day, select: { selection = $0 }) }
                     case .trip(let id):
                         if let trip = allTrips.first(where: { $0.id == id }) { TripView(trip: trip, select: { selection = $0 }) }
                     case nil:
@@ -59,7 +64,7 @@ struct ContentView: View {
                 }
                 .toolbar {
                     if let row = selectedRow {
-                        ToolbarItem(placement: .secondaryAction) {
+                        ToolbarItem(placement: .primaryAction) {
                             Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = row }
                         }
                     }

@@ -42,5 +42,26 @@ struct WaypointJournalApp: App {
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { model.activate() }
         }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Day") { NotificationCenter.default.post(name: .newDay, object: nil) }
+                    .keyboardShortcut("n")
+                Button("New Trip") { NotificationCenter.default.post(name: .newTrip, object: nil) }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+        }
+        #if os(macOS)
+        // The Mac's own Settings window (⌘,).
+        Settings {
+            NavigationStack { SettingsView() }
+                .frame(minWidth: 520, minHeight: 600)
+        }
+        #endif
     }
+}
+
+extension Notification.Name {
+    /// Menu commands for the window's content.
+    static let newDay = Notification.Name("WaypointNewDay")
+    static let newTrip = Notification.Name("WaypointNewTrip")
 }

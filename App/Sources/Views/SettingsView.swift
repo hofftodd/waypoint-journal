@@ -68,7 +68,8 @@ struct SettingsView: View {
                     Toggle("Try my server first", isOn: $settings.preferOwnServer)
                     VStack(alignment: .leading) {
                         Text("Addresses, tried in order").font(.caption).foregroundStyle(.secondary)
-                        TextField("http://studio.local:8080", text: $urlsText, axis: .vertical)
+                        TextField("Server addresses", text: $urlsText, prompt: Text("http://studio.local:8080"), axis: .vertical)
+                            .labelsHidden()
                             .lineLimit(2...4)
                             .autocorrectionDisabled()
                             #if os(iOS)

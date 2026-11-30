@@ -3,18 +3,25 @@ import JournalCore
 import JournalStore
 import JournalPlatform
 
-/// One day's entry, in the section order fixed in docs/plan.md (UI conventions).
+/// One day's entry, in the section order fixed in docs/plan.md (UI conventions): the
+/// user's writing first, then the map, photos and what the app gathered.
 struct DayView: View {
     @Bindable var day: JournalDay
+    /// Opens another sidebar item (the trip this day belongs to).
+    var select: ((SidebarItem) -> Void)? = nil
     @State private var writing = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
         Form {
             header
+            entrySection
+            DayMapSection(day: day)
             DayPhotosSection(day: day)
             activitySection(day.activity)
-            ActivityFormView(specs: ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs,
+            // The night has its own section (NightSection); its form fields would only repeat it.
+            ActivityFormView(specs: (ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs)
+                                .filter { $0.source != .overnightStop },
                              values: Binding { day.fields } set: { day.fields = $0 })
             NightSection(day: day)
             ConditionsSection(conditions: day.conditions)
@@ -29,7 +36,6 @@ struct DayView: View {
                     Text("Sends the place, activity and date to search sites and the AI model; never your photos or writing.")
                 }
             }
-            entrySection
         }
         .formStyle(.grouped)
         .navigationTitle(day.title.isEmpty ? day.date.formatted(.dateTime.weekday(.wide).month().day()) : day.title)
@@ -53,10 +59,23 @@ struct DayView: View {
     private var header: some View {
         Section {
             FeaturedHeader(photo: day.featuredPhoto)
-            TextField("Title", text: Binding { day.title } set: { day.setTitleByUser($0) })
+            TextField("Title", text: Binding { day.title } set: { day.setTitleByUser($0) }, prompt: Text("Title"))
+                .labelsHidden()
                 .font(.title2.weight(.semibold))
             Text(day.date.formatted(date: .complete, time: .omitted))
                 .foregroundStyle(.secondary)
+            if let trip = day.trip {
+                Button {
+                    select?(.trip(trip.id))
+                } label: {
+                    Label(trip.path.map { $0.name.isEmpty ? "Untitled trip" : $0.name }.joined(separator: " › "),
+                          systemImage: "suitcase")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.borderless)
+                .disabled(select == nil)
+                .accessibilityHint("Opens the trip")
+            }
             if !day.sortedVisits.isEmpty {
                 Text(day.sortedVisits.map(\.displayName).joined(separator: " · "))
                     .font(.subheadline)
@@ -77,6 +96,8 @@ struct DayView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             }
+        } footer: {
+            Label("marks what Waypoint filled in. Edit any value to replace it.", systemImage: "sparkles")
         }
     }
 
@@ -92,7 +113,8 @@ struct DayView: View {
         Section("Journal") {
             Button { writing = true } label: {
                 if day.entryPlainText.isEmpty {
-                    Label("Write about today", systemImage: "pencil.line")
+                    Label(Calendar.current.isDateInToday(day.date) ? "Write about today" : "Write about this day",
+                          systemImage: "pencil.line")
                 } else {
                     MarkdownText(day.entryMarkdown, lineLimit: 8)
                         .multilineTextAlignment(.leading)
@@ -117,7 +139,7 @@ private struct ConditionsSection: View {
 
     var body: some View {
         if conditions.weather != nil || conditions.water != nil || conditions.snow != nil {
-            Section("Conditions") {
+            Section {
                 if let w = conditions.weather {
                     LabeledContent {
                         Text([w.highC.map { measure($0, .temperature) }, w.lowC.map { measure($0, .temperature) }]
@@ -148,6 +170,10 @@ private struct ConditionsSection: View {
                     if let depth = snow.depthCm { LabeledContent("Snow depth", value: measure(depth, .snowDepth)) }
                     source(snow.source)
                 }
+            } header: {
+                Text("Conditions")
+            } footer: {
+                Text("As recorded by the sources. To correct the day's values, edit the fields above.")
             }
         }
     }

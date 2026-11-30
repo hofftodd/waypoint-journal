@@ -1,0 +1,60 @@
+import SwiftUI
+import MapKit
+import JournalCore
+import JournalStore
+
+/// The day on a map (docs/plan.md, UI conventions): the track (its synced simplified path,
+/// so it shows on every device), the places stopped at, and where the night was spent.
+struct DayMapSection: View {
+    let day: JournalDay
+
+    private var path: [CLLocationCoordinate2D] { (day.trackSummary?.simplifiedPath ?? []).map(\.clLocation) }
+    private var stops: [PlaceVisit] { day.sortedVisits.filter { ($0.duration ?? 0) >= 10 * 60 || $0.name != nil } }
+    private var night: Waypoint? { day.overnight?.waypoint.coordinate == nil ? nil : day.overnight?.waypoint }
+
+    var body: some View {
+        if !path.isEmpty || !stops.isEmpty || night != nil {
+            Section {
+                Map(initialPosition: .automatic, interactionModes: [.pan, .zoom]) {
+                    if path.count >= 2 {
+                        MapPolyline(coordinates: path)
+                            .stroke(.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    }
+                    if let start = path.first {
+                        Annotation("Start", coordinate: start) {
+                            Circle().fill(.green).stroke(.white, lineWidth: 2).frame(width: 12, height: 12)
+                        }
+                    }
+                    ForEach(stops) { visit in
+                        Marker(visit.displayName, systemImage: "mappin", coordinate: visit.coordinate.clLocation)
+                            .tint(.teal)
+                    }
+                    if let night, let coordinate = night.coordinate {
+                        Marker(night.name.isEmpty ? "Night" : night.name, systemImage: night.kind.symbol,
+                               coordinate: coordinate.clLocation)
+                            .tint(.indigo)
+                    }
+                }
+                .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
+                .frame(height: 260)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .listRowInsets(EdgeInsets())
+                .accessibilityLabel(accessibilitySummary)
+            }
+        }
+    }
+
+    private var accessibilitySummary: String {
+        var parts: [String] = ["Map of the day"]
+        if let t = day.trackSummary, t.distanceMetres > 0 {
+            parts.append(Measurement(value: t.distanceMetres, unit: UnitLength.meters).formatted(.measurement(width: .wide, usage: .road)) + " track")
+        }
+        if !stops.isEmpty { parts.append("stops at " + stops.map(\.displayName).joined(separator: ", ")) }
+        if let night { parts.append("night at " + (night.name.isEmpty ? "an unnamed spot" : night.name)) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+extension Coordinate {
+    var clLocation: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+}
