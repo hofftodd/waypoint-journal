@@ -3,7 +3,7 @@ import SwiftData
 import JournalCore
 import JournalStore
 
-/// Sidebar of days, newest first, and the selected day. Placeholder until DayView lands.
+/// Sidebar of days, newest first, and the selected day.
 struct ContentView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \JournalDay.date, order: .reverse) private var days: [JournalDay]
@@ -15,10 +15,8 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(day.title.isEmpty ? day.date.formatted(date: .complete, time: .omitted) : day.title)
                         .font(.headline)
-                    if let activity = day.activity {
-                        Label(activity.title, systemImage: activity.symbol)
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
+                    Label(day.activity.title, systemImage: day.activity.symbol)
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("Journal")
@@ -27,7 +25,7 @@ struct ContentView: View {
             }
         } detail: {
             if let day = days.first(where: { $0.id == selection }) {
-                Text(day.date.formatted(date: .complete, time: .omitted)).font(.title)
+                DayView(day: day)
             } else {
                 ContentUnavailableView("No day selected", systemImage: "book.closed")
             }

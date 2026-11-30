@@ -116,13 +116,14 @@ public enum ActivityCatalog {
                 FieldSpec("roadTrip.overnight", "Stayed at", .waypoints([.lodging, .campsite]), source: .overnightStop, section: "Overnight"),
                 FieldSpec("roadTrip.dayOfTrip", "Day of trip", .integer, section: "Overnight"),
             ]
-        case .sightseeing:
+        case .travel:
             return [
-                FieldSpec("sightseeing.places", "Places visited", .longText, source: .placesVisited, section: "Places"),
-                FieldSpec("sightseeing.meals", "Meals", .longText, source: .foodPlaces, section: "Places"),
-                FieldSpec("sightseeing.distance", "Distance walked", .number(.distance), source: .trackDistance, section: "Places"),
-                FieldSpec("sightseeing.highlight", "Highlight", .text, section: "Places"),
-                FieldSpec("sightseeing.lodging", "Stayed at", .text, section: "Places"),
+                FieldSpec("travel.places", "Places visited", .longText, source: .placesVisited, section: "Day"),
+                FieldSpec("travel.meals", "Meals", .longText, source: .foodPlaces, section: "Day"),
+                FieldSpec("travel.distance", "Distance walked", .number(.distance), source: .trackDistance, section: "Day"),
+                FieldSpec("travel.highlight", "Highlight", .text, section: "Day"),
+                FieldSpec("travel.transport", "Getting around", .choice(["Walking", "Car", "Bus", "Train", "Ferry", "Flight", "Bike"]), section: "Day"),
+                FieldSpec("travel.overnight", "Stayed at", .waypoints([.lodging, .campsite]), source: .overnightStop, section: "Overnight"),
             ]
         }
     }

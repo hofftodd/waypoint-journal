@@ -1,9 +1,12 @@
 import Foundation
 
 public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case fishing, skiing, hiking, biking, rafting, roadTrip, sightseeing
+    case fishing, skiing, hiking, biking, rafting, roadTrip, travel
 
     public var id: String { rawValue }
+
+    /// What a day is until the AI or the user picks something more specific.
+    public static let defaultKind: ActivityKind = .travel
 
     public var title: String {
         switch self {
@@ -13,7 +16,7 @@ public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .biking: "Bike trip"
         case .rafting: "Rafting"
         case .roadTrip: "Road trip"
-        case .sightseeing: "Sightseeing"
+        case .travel: "Travel"
         }
     }
 
@@ -26,7 +29,7 @@ public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .biking: "bicycle"
         case .rafting: "figure.water.fitness"
         case .roadTrip: "car.side"
-        case .sightseeing: "building.columns"
+        case .travel: "suitcase"
         }
     }
 }

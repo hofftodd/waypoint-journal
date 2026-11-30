@@ -1,0 +1,166 @@
+import SwiftUI
+import JournalCore
+import JournalStore
+
+/// One day's entry, in the section order fixed in docs/plan.md (UI conventions).
+struct DayView: View {
+    @Bindable var day: JournalDay
+    @State private var writing = false
+
+    var body: some View {
+        Form {
+            header
+            activitySection(day.activity)
+            ActivityFormView(specs: ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs,
+                             values: Binding { day.fields } set: { day.fields = $0 })
+            ConditionsSection(conditions: day.conditions)
+            DiscoveredFactsSection(facts: Binding { day.discoveredFacts } set: { day.discoveredFacts = $0 })
+            entrySection
+        }
+        .formStyle(.grouped)
+        .navigationTitle(day.title.isEmpty ? day.date.formatted(.dateTime.weekday(.wide).month().day()) : day.title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $writing) { WriteView(day: day) }
+        #else
+        .sheet(isPresented: $writing) { WriteView(day: day).frame(minWidth: 720, minHeight: 560) }
+        #endif
+        .toolbar {
+            Button("Write", systemImage: "square.and.pencil") { writing = true }
+        }
+    }
+
+    private var header: some View {
+        Section {
+            TextField("Title", text: Binding { day.title } set: { day.setTitleByUser($0) })
+                .font(.title2.weight(.semibold))
+            Text(day.date.formatted(date: .complete, time: .omitted))
+                .foregroundStyle(.secondary)
+            if !day.sortedVisits.isEmpty {
+                Text(day.sortedVisits.map(\.displayName).joined(separator: " · "))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func activitySection(_ activity: ActivityKind) -> some View {
+        Section {
+            activityPicker(title: "Activity")
+            if day.activitySource != .user, let reason = day.activityReason {
+                Label {
+                    Text("Chosen by \(day.activitySource == .ai ? "on-device AI" : "the app") · \(reason)")
+                } icon: {
+                    Image(systemName: "sparkles")
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func activityPicker(title: String) -> some View {
+        Picker(title, selection: Binding { day.activity } set: { day.chooseActivity($0) }) {
+            ForEach(ActivityKind.allCases) { kind in
+                Label(kind.title, systemImage: kind.symbol).tag(kind)
+            }
+        }
+    }
+
+    private var entrySection: some View {
+        Section("Journal") {
+            Button { writing = true } label: {
+                if day.entryPlainText.isEmpty {
+                    Label("Write about today", systemImage: "pencil.line")
+                } else {
+                    Text(day.entry)
+                        .lineLimit(8)
+                        .multilineTextAlignment(.leading)
+                        .foregroundStyle(.primary)
+                }
+            }
+            .buttonStyle(.plain)
+            if !day.summary.isEmpty {
+                Text(day.summary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .italic()
+            }
+        }
+    }
+}
+
+/// Weather, water and snow with their sources. Read-only here; field values carry edits.
+private struct ConditionsSection: View {
+    let conditions: ConditionsSnapshot
+    private var system: MeasurementSystemChoice { Locale.current.measurementSystem == .us ? .us : .metric }
+
+    var body: some View {
+        if conditions.weather != nil || conditions.water != nil || conditions.snow != nil {
+            Section("Conditions") {
+                if let w = conditions.weather {
+                    LabeledContent {
+                        Text([w.highC.map { measure($0, .temperature) }, w.lowC.map { measure($0, .temperature) }]
+                            .compactMap { $0 }.joined(separator: " / "))
+                    } label: {
+                        Label(w.condition, systemImage: w.symbol)
+                    }
+                    source(w.source)
+                }
+                if let water = conditions.water {
+                    if let flow = water.flow { LabeledContent("Flow", value: measure(flow.mean, .flow)) }
+                    if let temp = water.temperature { LabeledContent("Water", value: measure(temp.mean, .temperature)) }
+                    if let stage = water.stage { LabeledContent("Gauge height", value: measure(stage.mean, .stage)) }
+                    source(water.source)
+                }
+                if let snow = conditions.snow {
+                    if let new = snow.newSnow24hCm { LabeledContent("New snow", value: measure(new, .snowDepth)) }
+                    if let depth = snow.depthCm { LabeledContent("Snow depth", value: measure(depth, .snowDepth)) }
+                    source(snow.source)
+                }
+            }
+        }
+    }
+
+    private func measure(_ value: Double, _ kind: UnitKind) -> String {
+        let shown = Units.display(value, kind, system: system)
+        return "\(shown.value.formatted(.number.precision(.fractionLength(0...1)))) \(shown.symbol)"
+    }
+
+    private func source(_ s: DataSource) -> some View {
+        Text([s.stationName, s.attribution, s.isModelled ? "modelled" : nil].compactMap { $0 }.joined(separator: " · "))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// Facts the research step found. Each can be kept or dismissed; sources are one tap away.
+private struct DiscoveredFactsSection: View {
+    @Binding var facts: [DiscoveredFact]
+
+    var body: some View {
+        let visible = facts.indices.filter { facts[$0].status != .dismissed }
+        if !visible.isEmpty {
+            Section {
+                ForEach(visible, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 4) {
+                        LabeledContent(facts[i].label, value: facts[i].value)
+                        HStack {
+                            Link(facts[i].sourceTitle, destination: facts[i].sourceURL)
+                                .font(.caption)
+                            Spacer()
+                            if facts[i].status == .suggested {
+                                Button("Dismiss") { facts[i].status = .dismissed }
+                                Button("Keep") { facts[i].status = .accepted }
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                    }
+                }
+            } header: {
+                Label("Found about this place", systemImage: "magnifyingglass")
+            }
+        }
+    }
+}

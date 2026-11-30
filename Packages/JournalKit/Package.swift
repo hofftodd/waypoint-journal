@@ -1,22 +1,32 @@
 // swift-tools-version: 6.4
 import PackageDescription
 
+// JournalCore is Foundation-only and also builds on Linux (the ai-delegate job image).
+// The SwiftData and Apple-framework targets exist only on Apple platforms.
+#if os(Linux)
+let appleProducts: [Product] = []
+let appleTargets: [Target] = []
+#else
+let appleProducts: [Product] = [
+    .library(name: "JournalStore", targets: ["JournalStore"]),
+    .library(name: "JournalPlatform", targets: ["JournalPlatform"]),
+]
+let appleTargets: [Target] = [
+    .target(name: "JournalStore", dependencies: ["JournalCore"]),
+    .target(name: "JournalPlatform", dependencies: ["JournalCore", "JournalStore"]),
+]
+#endif
+
 let package = Package(
     name: "JournalKit",
     platforms: [.iOS(.v27), .macOS(.v27)],
-    products: [
-        .library(name: "JournalCore", targets: ["JournalCore"]),
-        .library(name: "JournalStore", targets: ["JournalStore"]),
-        .library(name: "JournalPlatform", targets: ["JournalPlatform"]),
-    ],
+    products: [.library(name: "JournalCore", targets: ["JournalCore"])] + appleProducts,
     targets: [
         .target(name: "JournalCore"),
-        .target(name: "JournalStore", dependencies: ["JournalCore"]),
-        .target(name: "JournalPlatform", dependencies: ["JournalCore", "JournalStore"]),
         .testTarget(
             name: "JournalCoreTests",
             dependencies: ["JournalCore"],
             resources: [.copy("Fixtures")]
         ),
-    ]
+    ] + appleTargets
 )

@@ -46,7 +46,7 @@ inches, miles, feet. Conversion helpers live in `JournalCore/Units.swift`.
 
 ```swift
 public struct Coordinate: Codable, Hashable, Sendable { latitude: Double; longitude: Double }
-public enum ActivityKind: String, Codable, CaseIterable, Sendable { case fishing, skiing, hiking, biking, rafting, roadTrip, sightseeing }
+public enum ActivityKind: String, Codable, CaseIterable, Sendable { case fishing, skiing, hiking, biking, rafting, roadTrip, travel }  // .travel is the default
 public enum FieldKind   // text, longText, number(UnitKind), integer, toggle, choice([String]), people, catches, waypoints([WaypointKind])
 public enum UnitKind    // temperature, flow, snowDepth, distance, elevation, duration, length, mass, speed, none
 public enum FieldSource // where the draft gets the value; .manual means the user fills it
@@ -206,6 +206,8 @@ score, isCover, order, accepted.
      and the reason saved. The UI shows "Chosen by on-device AI · <reason>" and a picker to
      change it. Once the user picks (`activitySource = .user`), nothing changes it again.
      Changing activity keeps values of fields with the same source (weather, companions).
+  4. Every day starts as `.travel` (`ActivityKind.defaultKind`); the choice above replaces
+     it, the user can always switch.
 - **Track analysis** (`JournalCore/TrackAnalysis.swift`): distance, elevation gain/loss,
   moving time, max speed, and ski runs (a descent of at least 50 m vertical following an
   ascent at lift speed) → `TrackSummary`.
@@ -267,6 +269,24 @@ The collected facts serve the user's own writing; they never replace it.
   Auto-filled values show a small source badge; an edited value stops being overwritten by
   enrichment (track `userEditedFieldIDs` in `FieldValues` metadata).
 - System styles only (no custom colors or fonts), SF Symbols, Dynamic Type, works in dark mode.
+
+## Reading mode
+
+A typeset, read-only rendering of the journal, for reading on screen and for print/PDF.
+- Scopes: one day, a trip (chronological travelogue), or a log across trips filtered by
+  activity (e.g. a fishing log: every fishing day, newest first, with a catches table).
+- Layout per day: cover photo, title, date and place line, the user's entry in a serif
+  book style, accepted photos in a simple grid with captions, then a compact facts block
+  for the activity (only fields with values, in the user's units), pins as a short list,
+  conditions with their sources in small type. Summary is shown only if there's no entry.
+- Trip scope adds a title page (trip name, dates, map of the whole track and pins) and
+  day-by-day sections. Fishing log adds a totals table (days, fish, species, best water).
+- Built once as SwiftUI views (`ReadingView`, `ReadingDayView`) used both on screen and for
+  print: `ImageRenderer` renders the same views page by page into a PDF (US Letter or A4
+  from the locale, margins 0.75 in), shared through `ShareLink` / the print dialog
+  (`UIPrintInteractionController` on iOS, `NSPrintOperation` on Mac). Page breaks between
+  days; photos never split across pages.
+- System fonts with `.fontDesign(.serif)` for body text, light mode forced for print.
 
 ## Naming
 

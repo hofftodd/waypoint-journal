@@ -31,6 +31,11 @@ public final class JournalDay {
     public var activityReason: String?
     public var activityGuessesData: Data?
     public var fieldsData: Data?
+    /// Fields the research step proposed for this day, beyond the activity's catalog.
+    public var extraFieldSpecsData: Data?
+    public var discoveredFactsData: Data?
+    /// Prompts for the write view, from the on-device model or templates.
+    public var writingPromptsData: Data?
     public var conditionsData: Data?
     public var trackSummaryData: Data?
     /// Where the day mostly happened; used for lookups that need one point.
@@ -67,7 +72,8 @@ public final class JournalDay {
         set { statusRaw = newValue.rawValue; touch() }
     }
 
-    public var activity: ActivityKind? { activityRaw.flatMap(ActivityKind.init(rawValue:)) }
+    /// The day's activity; `.travel` until the AI or the user chooses another.
+    public var activity: ActivityKind { activityRaw.flatMap(ActivityKind.init(rawValue:)) ?? .defaultKind }
     public var activitySource: ActivitySource? { activitySourceRaw.flatMap(ActivitySource.init(rawValue:)) }
 
     /// The user's own pick. Sticks for good.
@@ -117,6 +123,21 @@ public final class JournalDay {
     public var fields: FieldValues {
         get { decode(fieldsData) ?? FieldValues() }
         set { fieldsData = encode(newValue); touch() }
+    }
+
+    public var extraFieldSpecs: [FieldSpec] {
+        get { decode(extraFieldSpecsData) ?? [] }
+        set { extraFieldSpecsData = encode(newValue); touch() }
+    }
+
+    public var discoveredFacts: [DiscoveredFact] {
+        get { decode(discoveredFactsData) ?? [] }
+        set { discoveredFactsData = encode(newValue); touch() }
+    }
+
+    public var writingPrompts: [String] {
+        get { decode(writingPromptsData) ?? [] }
+        set { writingPromptsData = encode(newValue); touch() }
     }
 
     public var conditions: ConditionsSnapshot {
