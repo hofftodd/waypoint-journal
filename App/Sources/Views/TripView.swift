@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import JournalCore
 import JournalStore
+import JournalPlatform
 
 /// A trip: its name, dates, activity and writing, then its sub-trips and days.
 struct TripView: View {
@@ -60,20 +61,26 @@ struct TripView: View {
                 Button("Add sub-trip", systemImage: "plus.rectangle.on.folder") {
                     let sub = Trip(name: "New sub-trip", startDate: trip.startDate, endDate: trip.startDate, parent: trip)
                     context.insert(sub)
+                    Trip.fileDays(in: context)
                     select(.trip(sub.id))
                 }
                 Button("Add day", systemImage: "calendar.badge.plus") {
-                    let day = JournalDay(date: trip.startDate ?? .now)
-                    context.insert(day)
-                    day.trip = trip
-                    if let kind = trip.path.reversed().compactMap(\.activity).first {
-                        day.suggestActivity(kind, source: .rules, reason: "Part of \(trip.name)")
+                    // The next date without an entry; past the end, the trip grows by a day.
+                    let date = trip.nextOpenDate ?? .now
+                    if let end = trip.endDate, date > end { trip.endDate = date }
+                    let day = DayStore.day(for: date, in: context)
+                    if day.trip?.id != trip.id, !(day.trip?.isDescendant(of: trip) ?? false) { day.trip = trip }
+                    if let kind = day.trip?.path.reversed().compactMap(\.activity).first {
+                        day.suggestActivity(kind, source: .rules, reason: "Part of \(day.trip?.name ?? trip.name)")
                     }
                     select(.day(day.id))
                 }
             }
         }
         .formStyle(.grouped)
+        // New dates pull in the days already written for them.
+        .onChange(of: trip.startDate) { Trip.fileDays(in: context) }
+        .onChange(of: trip.endDate) { Trip.fileDays(in: context) }
         .navigationTitle(trip.name)
         .toolbar {
             NavigationLink { ReadingView(scope: .trip(trip)) } label: { Label("Read", systemImage: "book") }

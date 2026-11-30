@@ -119,3 +119,42 @@ public extension JournalDay {
         }
     }
 }
+
+public extension Trip {
+    /// Files days into the trips whose dates cover them, after a trip is made or its dates
+    /// change. A loose day goes into the innermost covering trip; a day already in a trip
+    /// moves down into a covering sub-trip of it. Days are never taken out of a trip, so a
+    /// day the user moved by hand stays put. Returns how many days moved.
+    @discardableResult
+    static func fileDays(in context: ModelContext) -> Int {
+        let roots = (try? context.fetch(FetchDescriptor<Trip>(predicate: #Predicate { $0.parent == nil }))) ?? []
+        let days = (try? context.fetch(FetchDescriptor<JournalDay>())) ?? []
+        var moved = 0
+        for day in days {
+            guard let target = roots.lazy.compactMap({ $0.innermost(containing: day.date) }).first,
+                  target.id != day.trip?.id else { continue }
+            if let current = day.trip, !target.isDescendant(of: current) { continue }
+            day.trip = target
+            if let kind = target.path.reversed().compactMap(\.activity).first {
+                day.suggestActivity(kind, source: .rules, reason: "Part of \(target.name)")
+            }
+            moved += 1
+        }
+        return moved
+    }
+
+    /// The first date in the trip with no entry yet, for "Add day"; the day after the last
+    /// entry once every date has one. Nil for a trip with no dates.
+    var nextOpenDate: Date? {
+        guard let startDate else { return nil }
+        let calendar = Calendar.current
+        let taken = Set(allDays.map { calendar.startOfDay(for: $0.date) })
+        var date = calendar.startOfDay(for: startDate)
+        let last = calendar.startOfDay(for: max(endDate ?? startDate, startDate))
+        while date <= last {
+            if !taken.contains(date) { return date }
+            date = calendar.date(byAdding: .day, value: 1, to: date)!
+        }
+        return date
+    }
+}

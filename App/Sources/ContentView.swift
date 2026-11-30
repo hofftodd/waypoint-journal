@@ -206,6 +206,7 @@ struct ContentView: View {
     private func addTrip() {
         let trip = Trip(name: "New trip", startDate: Calendar.current.startOfDay(for: .now), endDate: Calendar.current.startOfDay(for: .now))
         context.insert(trip)
+        Trip.fileDays(in: context)
         selection = .trip(trip.id)
     }
 }

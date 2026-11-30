@@ -37,6 +37,34 @@ struct TripTests {
         #expect(outside.trip == nil)
     }
 
+    @Test func newDatesPullInDaysAlreadyWritten() {
+        let early = JournalDay(date: Self.day(12)), ride = JournalDay(date: Self.day(19)), mine = JournalDay(date: Self.day(13))
+        for d in [early, ride, mine] { context.insert(d) }
+        let elsewhere = Trip(name: "Elsewhere")
+        context.insert(elsewhere)
+        mine.trip = elsewhere                       // the user filed this one by hand
+        ride.trip = nz                              // filed before the bike trip existed
+
+        nz.startDate = Self.day(10)
+        #expect(Trip.fileDays(in: context) == 2)
+        #expect(early.trip?.id == nz.id)
+        #expect(ride.trip?.id == bike.id)           // moved down into the sub-trip
+        #expect(ride.activity == .biking)
+        #expect(mine.trip?.id == elsewhere.id)
+        #expect(Trip.fileDays(in: context) == 0)
+    }
+
+    @Test func addDayPicksTheNextDateWithoutAnEntry() {
+        let start = Calendar.current.startOfDay(for: Self.day(18))
+        #expect(bike.nextOpenDate == start)
+        let first = JournalDay(date: Self.day(18))
+        context.insert(first); first.trip = bike
+        #expect(bike.nextOpenDate == Calendar.current.startOfDay(for: Self.day(19)))
+        for d in [19, 20] { let day = JournalDay(date: Self.day(d)); context.insert(day); day.trip = bike }
+        #expect(bike.nextOpenDate == Calendar.current.startOfDay(for: Self.day(21)))   // full: the day after
+        #expect(Trip(name: "No dates").nextOpenDate == nil)
+    }
+
     @Test func allDaysGathersTheTreeInOrder() {
         let days = [27, 16, 19, 24].map { JournalDay(date: Self.day($0)) }
         for d in days { context.insert(d); d.fileIntoTrip(from: [nz]) }
