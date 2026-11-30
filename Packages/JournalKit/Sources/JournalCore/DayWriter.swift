@@ -1,0 +1,92 @@
+import Foundation
+
+/// The facts the writer sees for one day: plain values, no photos, never the user's entry.
+public struct DayFacts: Codable, Hashable, Sendable {
+    public var date: Date
+    public var activity: ActivityKind
+    public var tripPath: [String]          // ["New Zealand 2026", "Routeburn"]
+    public var places: [String]
+    public var weather: String?            // "Partly cloudy, 18°C / 6°C, wind 20 km/h NW"
+    public var fieldLines: [String]        // "Fish caught: brown trout 52 cm on a cicada"
+    public var night: String?              // "Camped at Lake Mackenzie Hut"
+    public var facts: [String]             // accepted discovered facts, "label: value"
+
+    public init(date: Date, activity: ActivityKind, tripPath: [String] = [], places: [String] = [], weather: String? = nil,
+                fieldLines: [String] = [], night: String? = nil, facts: [String] = []) {
+        self.date = date; self.activity = activity; self.tripPath = tripPath; self.places = places
+        self.weather = weather; self.fieldLines = fieldLines; self.night = night; self.facts = facts
+    }
+
+    /// The facts as the prompt text.
+    public var promptText: String {
+        var lines = ["Date: \(date.formatted(date: .complete, time: .omitted))", "Activity: \(activity.title)"]
+        if !tripPath.isEmpty { lines.append("Trip: \(tripPath.joined(separator: " › "))") }
+        if !places.isEmpty { lines.append("Places: \(places.joined(separator: "; "))") }
+        if let weather { lines.append("Weather: \(weather)") }
+        lines += fieldLines
+        if let night { lines.append("Night: \(night)") }
+        if !facts.isEmpty { lines.append("Background: " + facts.joined(separator: "; ")) }
+        return lines.joined(separator: "\n")
+    }
+}
+
+public struct DayWriting: Codable, Hashable, Sendable {
+    public var title: String
+    public var summary: String
+    public var prompts: [String]
+    /// Which model wrote it ("template" for the fallback).
+    public var modelID: String
+}
+
+/// Title, summary and writing prompts for a day (docs/plan.md, Summary and prompts).
+/// The summary is separate from the user's entry and never written into it.
+public enum DayWriter {
+    static let schema = JSONSchema(name: "day_writing", root: JSONSchema.object([
+        "title": JSONSchema.string("A short title for the day, 2 to 6 words, no date."),
+        "summary": JSONSchema.string("3 to 5 plain sentences in the first person plural, only from the facts given."),
+        "prompts": JSONSchema.array(JSONSchema.string("A question that helps the traveller write about this day."), maxItems: 3),
+    ]))
+
+    static let instructions = """
+    You help a traveller keep a journal. From the facts given, write a short title, a 3 to 5 \
+    sentence summary and up to 3 writing prompts. Use only the facts given; never invent \
+    names, numbers, people or events. Plain, warm, specific language; no exclamation marks. \
+    Prompts are open questions about the day's specifics, e.g. "What finally worked on the Shotover?".
+    """
+
+    public static func write(_ facts: DayFacts, using chain: ResearchModelChain) async -> DayWriting {
+        if let (data, modelID) = try? await chain.respond(instructions: instructions, prompt: facts.promptText, schema: schema),
+           let raw = try? JSONDecoder().decode(Raw.self, from: data),
+           !raw.title.isEmpty, !raw.summary.isEmpty {
+            return DayWriting(title: raw.title, summary: raw.summary, prompts: Array(raw.prompts.prefix(3)), modelID: modelID)
+        }
+        return template(facts)
+    }
+
+    private struct Raw: Decodable { var title: String; var summary: String; var prompts: [String] }
+
+    /// Plain fallback when no model is available.
+    public static func template(_ facts: DayFacts) -> DayWriting {
+        let place = facts.places.first
+        let title = [facts.activity == .travel ? nil : facts.activity.title, place].compactMap { $0 }.joined(separator: " at ")
+        var sentences: [String] = []
+        if let place {
+            let others = facts.places.dropFirst().prefix(3)
+            sentences.append(others.isEmpty ? "We spent the day around \(place)." : "We went from \(place) to \(others.joined(separator: ", ")).")
+        }
+        if let w = facts.weather { sentences.append("Weather: \(w).") }
+        if let n = facts.night { sentences.append("\(n).") }
+        let prompts: [String] = switch facts.activity {
+        case .fishing: ["What worked today, and what didn't?", "Which fish will you remember?"]
+        case .skiing: ["What was the best run of the day?", "How was the snow?"]
+        case .hiking: ["What was the hardest part of the trail?", "What did you see from the top?"]
+        case .biking: ["Where did you stop along the way?", "How did the legs feel?"]
+        case .rafting: ["Which rapid will you remember?", "What was camp like tonight?"]
+        case .camping: ["What was the campsite like?", "What did you cook?"]
+        case .roadTrip: ["What was the best view from the road?", "Where did you stop?"]
+        case .travel: ["What surprised you today?", "What would you tell a friend about today?"]
+        }
+        return DayWriting(title: title.isEmpty ? facts.date.formatted(.dateTime.weekday(.wide)) : title,
+                          summary: sentences.joined(separator: " "), prompts: prompts, modelID: "template")
+    }
+}

@@ -117,8 +117,18 @@ public final class EnrichmentRunner {
                 visit.locality = item.addressRepresentations?.cityName
                 visit.poiCategory = item.pointOfInterestCategory?.rawValue
             }
-        case .summary, .discovery:
-            // Wired to the writer and DiscoveryRunner once those land (docs/plan.md, Discovery).
+        case .summary:
+            // Write after the facts are in: wait while this day's weather is still queued.
+            let dayID = day.id
+            let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
+                predicate: #Predicate { $0.dayID == dayID }))) ?? []
+            if pending.contains(where: { $0.kind == .weather && !$0.isExhausted }) { throw DeferredTask() }
+            let writing = await DayWriter.write(DayFacts(day), using: IntelligenceSettings.load().modelChain())
+            day.suggestTitle(writing.title)
+            day.summary = writing.summary
+            day.writingPrompts = writing.prompts
+        case .discovery:
+            // Wired to DiscoveryRunner once it lands (docs/plan.md, Discovery).
             throw DeferredTask()
         }
     }
@@ -177,5 +187,42 @@ public extension ProviderRegistry {
             water: [USGSProvider(http: http)] + HilltopServer.newZealand.map { HilltopProvider(server: $0, http: http) },
             snow: []
         )
+    }
+}
+
+extension DayFacts {
+    /// What the writer may see of a day: never the entry, never photos.
+    @MainActor
+    init(_ day: JournalDay) {
+        let system: MeasurementSystemChoice = Locale.current.measurementSystem == .us ? .us : .metric
+        let specs = ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs
+        let lines: [String] = specs.compactMap { spec in
+            guard let value = day.fields[spec.id] else { return nil }
+            let text: String? = switch value {
+            case .text(let t): t
+            case .integer(let i): "\(i)"
+            case .bool(let b): b ? "yes" : nil
+            case .people(let p): p.joined(separator: ", ")
+            case .number(let n):
+                if case .number(let unit) = spec.kind {
+                    { let d = Units.display(n, unit, system: system); return "\(d.value.formatted(.number.precision(.fractionLength(0...1)))) \(d.symbol)" }()
+                } else { "\(n)" }
+            case .catches(let c): c.map { [$0.species, $0.method.isEmpty ? nil : "on \($0.method)"].compactMap { $0 }.joined(separator: " ") }.joined(separator: "; ")
+            case .waypoints(let w): w.filter { !$0.isSuggested }.map { $0.name.isEmpty ? $0.kind.title : $0.name }.joined(separator: "; ")
+            }
+            guard let text, !text.isEmpty else { return nil }
+            return "\(spec.label): \(text)"
+        }
+        let weather = day.conditions.weather.map { w in
+            [w.condition,
+             w.highC.map { let d = Units.display($0, .temperature, system: system); return "high \(Int(d.value.rounded()))\(d.symbol)" },
+             w.lowC.map { let d = Units.display($0, .temperature, system: system); return "low \(Int(d.value.rounded()))\(d.symbol)" }]
+                .compactMap { $0 }.joined(separator: ", ")
+        }
+        let night = day.overnight.flatMap { $0.confidence >= .described && !$0.waypoint.name.isEmpty
+            ? "Stayed at \($0.waypoint.name)" : nil }
+        self.init(date: day.date, activity: day.activity, tripPath: day.trip?.path.map(\.name) ?? [],
+                  places: day.sortedVisits.compactMap(\.name), weather: weather, fieldLines: lines, night: night,
+                  facts: day.discoveredFacts.filter { $0.status == .accepted }.map { "\($0.label): \($0.value)" })
     }
 }
