@@ -48,3 +48,15 @@ struct MarkdownTests {
                 "Day\nBig fish on a hopper.\none")
     }
 }
+
+struct DayWriterCleanTests {
+    @Test func cutsEchoedFactsAfterTheSummary() {
+        let raw = "We walked the River Trail. The hike covered 5 miles and was easy.  ), 5 mi, Easy, Muddy trail, Drizzle"
+        #expect(DayWriter.clean(raw) == "We walked the River Trail. The hike covered 5 miles and was easy.")
+    }
+
+    @Test func keepsBalancedBracketsAndDropsAFragment() {
+        #expect(DayWriter.clean("We fished (mostly nymphs) all day. Then") == "We fished (mostly nymphs) all day.")
+        #expect(DayWriter.clean("no sentence here") == "")
+    }
+}

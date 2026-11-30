@@ -7,6 +7,8 @@ import JournalCore
 struct ActivityFormView: View {
     let specs: [FieldSpec]
     @Binding var values: FieldValues
+    /// Where the day's weather came from, shown under the weather icons.
+    var weatherSource: String? = nil
 
     private var system: MeasurementSystemChoice {
         Locale.current.measurementSystem == .us ? .us : .metric
@@ -37,7 +39,7 @@ struct ActivityFormView: View {
         let auto = spec.source != .manual && values[spec.id] != nil && !values.userEdited.contains(spec.id)
         switch spec.kind {
         case .text where spec.source == .weatherSummary:
-            WeatherPicker(label: spec.label, text: textBinding(spec.id), isAutomatic: auto)
+            WeatherPicker(label: spec.label, text: textBinding(spec.id), isAutomatic: auto, source: weatherSource)
         case .text:
             LabeledContent {
                 TextField(spec.label, text: textBinding(spec.id), prompt: Text(spec.placeholder ?? ""))

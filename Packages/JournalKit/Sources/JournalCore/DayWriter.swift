@@ -57,13 +57,31 @@ public enum DayWriter {
     public static func write(_ facts: DayFacts, using chain: ResearchModelChain) async -> DayWriting {
         if let (data, modelID) = try? await chain.respond(instructions: instructions, prompt: facts.promptText, schema: schema),
            let raw = try? JSONDecoder().decode(Raw.self, from: data),
-           !raw.title.isEmpty, !raw.summary.isEmpty {
-            return DayWriting(title: raw.title, summary: raw.summary, prompts: Array(raw.prompts.prefix(3)), modelID: modelID)
+           !raw.title.isEmpty, case let summary = clean(raw.summary), !summary.isEmpty {
+            return DayWriting(title: raw.title, summary: summary, prompts: Array(raw.prompts.prefix(3)), modelID: modelID)
         }
         return template(facts)
     }
 
     private struct Raw: Decodable { var title: String; var summary: String; var prompts: [String] }
+
+    /// Complete sentences only. Small models sometimes run on past the summary and echo the
+    /// facts they were given ("…was easy.  ), 5 mi, Easy, Muddy trail"): cut at a stray
+    /// closing bracket, then back to the last full stop.
+    public static func clean(_ text: String) -> String {
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var depth = 0
+        for (i, ch) in zip(t.indices, t) {
+            if ch == "(" { depth += 1 }
+            if ch == ")" {
+                if depth == 0 { t = String(t[..<i]); break }
+                depth -= 1
+            }
+        }
+        if let end = t.lastIndex(where: { ".!?".contains($0) }) { t = String(t[...end]) } else { return "" }
+        return t.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+    }
 
     /// Plain fallback when no model is available.
     public static func template(_ facts: DayFacts) -> DayWriting {

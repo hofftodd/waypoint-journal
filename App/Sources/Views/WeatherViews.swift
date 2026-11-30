@@ -27,6 +27,7 @@ struct WeatherPicker: View {
     let label: String
     @Binding var text: String
     let isAutomatic: Bool
+    var source: String? = nil
 
     private var selected: [WeatherKind] { WeatherKind.kinds(in: text) }
 
@@ -63,6 +64,10 @@ struct WeatherPicker: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
+            }
+            if let source {
+                Text("From \(source). High, low and wind below are editable.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }

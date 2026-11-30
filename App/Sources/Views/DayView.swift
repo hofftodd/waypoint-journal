@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 import JournalCore
 import JournalStore
 import JournalPlatform
@@ -24,7 +25,8 @@ struct DayView: View {
             // The night has its own section (NightSection); its form fields would only repeat it.
             ActivityFormView(specs: (ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs)
                                 .filter { $0.source != .overnightStop },
-                             values: Binding { day.fields } set: { day.fields = $0 })
+                             values: Binding { day.fields } set: { day.fields = $0 },
+                             weatherSource: day.conditions.weather.map(\.source).map(Self.describe))
             NightSection(day: day)
             ConditionsSection(conditions: day.conditions)
             DiscoveredFactsSection(facts: Binding { day.discoveredFacts } set: { day.discoveredFacts = $0 })
@@ -48,7 +50,10 @@ struct DayView: View {
         .sheet(isPresented: $writing) { WriteView(day: day).frame(minWidth: 720, minHeight: 560) }
         #endif
         #if DEBUG
-        .task { if ProcessInfo.processInfo.arguments.contains("-openWrite") { writing = true } }
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("-openWrite") { writing = true }
+            if ProcessInfo.processInfo.arguments.contains("-pressUpdate") { await updateNow() }
+        }
         #endif
         .toolbar {
             if updating {
@@ -67,22 +72,33 @@ struct DayView: View {
     /// The day's draft and lookups, now rather than at the next launch: rebuild from the
     /// track, workouts and photos, then rerun weather, places, research and the summary.
     /// Pressing it counts as approval for research when discovery is set to ask first.
+    /// "Apple Weather" or "Open-Meteo.com · modelled", for the line under the weather icons.
+    static func describe(_ source: DataSource) -> String {
+        ([source.providerID == "weatherkit" ? "\u{F8FF} Weather" : source.attribution, source.isModelled ? "modelled" : nil]
+            .compactMap { $0 }).joined(separator: " · ")
+    }
+
+    static let log = Logger(subsystem: "com.hoffmannet.WaypointJournal", category: "update")
+
     private func updateNow() async {
         updating = true
         defer { updating = false }
         updateNote = nil
         day.discoveryApproved = true
+        Self.log.info("update: building draft for \(day.date, privacy: .public)")
         await DraftBuilder(container: model.container, enrichment: model.enrichment).build(day)
+        Self.log.info("update: draft built; coordinate \(day.coordinate == nil ? "none" : "set", privacy: .public), online \(model.enrichment.isOnline, privacy: .public)")
         guard day.coordinate != nil else {
             updateNote = "Set the day's location so Waypoint can look up its weather and places."
             return
         }
         model.enrichment.requeue(for: day)
-        guard model.enrichment.isOnline else {
+        guard model.enrichment.isOnlineNow else {
             updateNote = "Offline. The lookups will run when you're back online."
             return
         }
         await model.enrichment.runDue()
+        Self.log.info("update: lookups done; still running \(model.enrichment.running, privacy: .public)")
         // runDue returns at once when another run is going; that run picks these tasks up.
         updateNote = model.enrichment.running
             ? "Looking things up… the day fills in as results arrive."
@@ -170,33 +186,15 @@ struct DayView: View {
     }
 }
 
-/// Weather, water and snow with their sources. Read-only here; field values carry edits.
+/// River and snow readings with their sources. Read-only here; field values carry edits.
 private struct ConditionsSection: View {
     let conditions: ConditionsSnapshot
     private var system: MeasurementSystemChoice { Locale.current.measurementSystem == .us ? .us : .metric }
 
     var body: some View {
-        if conditions.weather != nil || conditions.water != nil || conditions.snow != nil {
+        // Weather lives in the day's fields (with its source under the icons); this is the river and snow.
+        if conditions.water != nil || conditions.snow != nil {
             Section {
-                if let w = conditions.weather {
-                    LabeledContent {
-                        Text([w.highC.map { measure($0, .temperature) }, w.lowC.map { measure($0, .temperature) }]
-                            .compactMap { $0 }.joined(separator: " / "))
-                    } label: {
-                        HStack(spacing: 8) {
-                            // WeatherKit's own symbol for its description, then wind when it blew.
-                            Image(systemName: w.symbol).symbolRenderingMode(.multicolor)
-                            if (w.windKph ?? 0) >= 30 {
-                                Image(systemName: "wind").symbolRenderingMode(.multicolor)
-                            }
-                            Text(w.condition)
-                        }
-                    }
-                    if let wind = w.windKph {
-                        LabeledContent("Wind", value: "\(measure(wind / 3.6, .speed)) \(w.windDirection ?? "")")
-                    }
-                    source(w.source)
-                }
                 if let water = conditions.water {
                     if let flow = water.flow { LabeledContent("Flow", value: measure(flow.mean, .flow)) }
                     if let temp = water.temperature { LabeledContent("Water", value: measure(temp.mean, .temperature)) }

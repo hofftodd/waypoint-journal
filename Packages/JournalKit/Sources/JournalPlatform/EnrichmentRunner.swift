@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Network
 import SwiftData
 import MapKit
@@ -10,12 +11,16 @@ import JournalStore
 /// Every lookup asks for the day's own dates, so running days later gives that day's data.
 @MainActor @Observable
 public final class EnrichmentRunner {
+    nonisolated static let log = Logger(subsystem: "com.hoffmannet.WaypointJournal", category: "enrichment")
     @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private let registry: ProviderRegistry
     @ObservationIgnored private let weather = WeatherProvider()
+    @ObservationIgnored private let openMeteo = OpenMeteoWeather(http: URLSessionHTTPClient())
     @ObservationIgnored private let monitor = NWPathMonitor()
     /// Shown in the sidebar status line.
     public private(set) var isOnline = false
+    /// The network as it is this moment (the monitor's last report can lag at launch).
+    public var isOnlineNow: Bool { monitor.currentPath.status == .satisfied || isOnline }
     public private(set) var running = false
 
     public init(container: ModelContainer, registry: ProviderRegistry) {
@@ -23,9 +28,10 @@ public final class EnrichmentRunner {
         self.registry = registry
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
-            Task { @MainActor in
+            Self.log.info("network: \(online ? "online" : "offline", privacy: .public)")
+            MainActor.assumeIsolated {      // the monitor runs on the main queue
                 self?.isOnline = online
-                if online { await self?.runDue() }
+                if online { Task { await self?.runDue() } }
             }
         }
         monitor.start(queue: .main)
@@ -79,7 +85,7 @@ public final class EnrichmentRunner {
         repeat {
             rerunRequested = false
             await runDueOnce()
-        } while rerunRequested && isOnline
+        } while rerunRequested && isOnlineNow
     }
 
     @ObservationIgnored private var rerunRequested = false
@@ -91,7 +97,7 @@ public final class EnrichmentRunner {
             predicate: #Predicate { $0.nextAttempt <= now },
             sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         for task in due where !task.isExhausted {
-            guard isOnline else { break }
+            guard isOnlineNow else { break }
             // `requeue` may have deleted it while an earlier task was running.
             guard !task.isDeleted, task.modelContext != nil else { continue }
             let dayID = task.dayID
@@ -100,11 +106,14 @@ public final class EnrichmentRunner {
             }
             do {
                 try await run(task, day: day)
+                Self.log.info("lookup \(task.kindRaw, privacy: .public): done")
                 context.delete(task)
             } catch is DeferredTask {
+                Self.log.info("lookup \(task.kindRaw, privacy: .public): deferred")
                 // Waits on another task (e.g. summary after weather): try again shortly.
                 task.nextAttempt = .now.addingTimeInterval(120)
             } catch {
+                Self.log.error("lookup \(task.kindRaw, privacy: .public) failed: \(String(describing: error), privacy: .public)")
                 task.recordFailure(error)
             }
             try? context.save()
@@ -116,7 +125,20 @@ public final class EnrichmentRunner {
     private func run(_ task: EnrichmentTask, day: JournalDay) async throws {
         switch task.kind {
         case .weather:
-            if let summary = try await weather.summary(at: task.coordinate, day: task.interval) {
+            // WeatherKit first; Open-Meteo when WeatherKit refuses (no App Service, quota) or
+            // has nothing, so the day still gets its weather.
+            let summary: WeatherSummary?
+            do {
+                if let fromWeatherKit = try await weather.summary(at: task.coordinate, day: task.interval) {
+                    summary = fromWeatherKit
+                } else {
+                    summary = try await openMeteo.summary(at: task.coordinate, day: task.interval, timeZone: day.timeZone)
+                }
+            } catch {
+                Self.log.error("WeatherKit failed, using Open-Meteo: \(String(describing: error), privacy: .public)")
+                summary = try await openMeteo.summary(at: task.coordinate, day: task.interval, timeZone: day.timeZone)
+            }
+            if let summary {
                 var c = day.conditions
                 c.weather = summary
                 day.conditions = c
@@ -150,7 +172,8 @@ public final class EnrichmentRunner {
             let dayID = day.id
             let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
-            if pending.contains(where: { $0.kind == .weather && !$0.isExhausted }) { throw DeferredTask() }
+            // Wait for the weather only while it hasn't failed; a failing lookup retries for hours.
+            if pending.contains(where: { $0.kind == .weather && $0.attempts == 0 }) { throw DeferredTask() }
             let writing = await DayWriter.write(DayFacts(day), using: IntelligenceSettings.load().modelChain())
             day.suggestTitle(writing.title)
             day.summary = writing.summary
@@ -166,7 +189,7 @@ public final class EnrichmentRunner {
             let dayID = day.id
             let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
-            if pending.contains(where: { [.weather, .water, .snow, .placeName].contains($0.kind) && !$0.isExhausted }) { throw DeferredTask() }
+            if pending.contains(where: { [.weather, .water, .snow, .placeName].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
             try await DiscoveryRunner(chain: settings.modelChain()).run(for: day, at: task.coordinate)
         }
     }
@@ -181,7 +204,12 @@ public final class EnrichmentRunner {
                 .text(WeatherKind.kinds(condition: w.condition, windKph: w.windKph).nonEmpty.map(WeatherKind.text(for:)) ?? w.condition)
             case .airTempHigh: w.highC.map { .number($0) }
             case .airTempLow: w.lowC.map { .number($0) }
-            case .wind: w.windKph.map { .text("\(Int($0.rounded())) km/h \(w.windDirection ?? "")".trimmingCharacters(in: .whitespaces)) }
+            case .wind: w.windKph.map { kph in
+                // Stored as text in the units this device uses; the user can retype it.
+                let us = Locale.current.measurementSystem == .us
+                let speed = us ? "\(Int((kph / 1.609).rounded())) mph" : "\(Int(kph.rounded())) km/h"
+                return .text("\(speed) \(w.windDirection ?? "")".trimmingCharacters(in: .whitespaces))
+            }
             default: nil
             }
         }
@@ -245,7 +273,10 @@ extension DayFacts {
             case .people(let p): p.joined(separator: ", ")
             case .number(let n):
                 if case .number(let unit) = spec.kind {
-                    { let d = Units.display(n, unit, system: system); return "\(d.value.formatted(.number.precision(.fractionLength(0...1)))) \(d.symbol)" }()
+                    // Whole degrees: "38.7°F" reads as false precision in a sentence.
+                    { let d = Units.display(n, unit, system: system)
+                      let digits = unit == .temperature ? 0...0 : 0...1
+                      return "\(d.value.formatted(.number.precision(.fractionLength(digits)))) \(d.symbol)" }()
                 } else { "\(n)" }
             case .catches(let c): c.map { [$0.species, $0.method.isEmpty ? nil : "on \($0.method)"].compactMap { $0 }.joined(separator: " ") }.joined(separator: "; ")
             case .waypoints(let w): w.filter { !$0.isSuggested }.map { $0.name.isEmpty ? $0.kind.title : $0.name }.joined(separator: "; ")

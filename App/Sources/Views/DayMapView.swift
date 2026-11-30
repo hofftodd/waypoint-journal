@@ -15,7 +15,7 @@ struct DayMapSection: View {
     var body: some View {
         if !path.isEmpty || !stops.isEmpty || night != nil {
             Section {
-                Map(initialPosition: .automatic, interactionModes: [.pan, .zoom]) {
+                Map(initialPosition: startPosition, interactionModes: [.pan, .zoom]) {
                     if path.count >= 2 {
                         MapPolyline(coordinates: path)
                             .stroke(.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
@@ -42,6 +42,17 @@ struct DayMapSection: View {
                 .accessibilityLabel(accessibilitySummary)
             }
         }
+    }
+
+    /// Fit everything, but a lone point gets a few kilometres around it, not maximum zoom.
+    private var startPosition: MapCameraPosition {
+        let points = path + stops.map(\.coordinate.clLocation) + [night?.coordinate?.clLocation].compactMap { $0 }
+        let lats = points.map(\.latitude), lons = points.map(\.longitude)
+        guard let minLat = lats.min(), let maxLat = lats.max(), let minLon = lons.min(), let maxLon = lons.max() else { return .automatic }
+        let center = CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2)
+        let span = MKCoordinateSpan(latitudeDelta: max((maxLat - minLat) * 1.4, 0.03),
+                                    longitudeDelta: max((maxLon - minLon) * 1.4, 0.03))
+        return .region(MKCoordinateRegion(center: center, span: span))
     }
 
     private var accessibilitySummary: String {
