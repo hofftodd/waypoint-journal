@@ -30,6 +30,8 @@ enum ReadingScope {
 struct ReadingView: View {
     let scope: ReadingScope
     @State private var pdfURL: URL?
+    @State private var makingPDF = false
+    @State private var pdfError: String?
 
     var body: some View {
         ScrollView {
@@ -52,12 +54,27 @@ struct ReadingView: View {
         .navigationTitle(scope.title)
         .toolbar {
             if let pdfURL {
-                ShareLink(item: pdfURL) { Label("Share or print", systemImage: "printer") }
+                ShareLink(item: pdfURL) { Label("Share or print PDF", systemImage: "square.and.arrow.up") }
+            } else if makingPDF {
+                ProgressView().controlSize(.small)
             } else {
-                Button("Make PDF", systemImage: "doc.richtext") {
-                    pdfURL = try? ReadingPDF.render(scope)
-                }
+                Button("Make PDF", systemImage: "doc.richtext") { makePDF() }
             }
+        }
+        .alert("Couldn't make the PDF", isPresented: Binding { pdfError != nil } set: { if !$0 { pdfError = nil } }) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(pdfError ?? "")
+        }
+    }
+
+    /// Rendering is on the main actor; yield first so the progress indicator shows.
+    private func makePDF() {
+        makingPDF = true
+        Task {
+            await Task.yield()
+            do { pdfURL = try ReadingPDF.render(scope) } catch { pdfError = error.localizedDescription }
+            makingPDF = false
         }
     }
 }
@@ -81,6 +98,8 @@ struct ReadingTitleBlock: View {
             }
             if case .log(.fishing, _) = scope {
                 FishingTotals(days: scope.days)
+            } else if scope.days.count > 1 {
+                TripTotals(days: scope.days)
             }
         }
     }
@@ -197,13 +216,25 @@ struct ReadingDayView: View {
     }
 
     /// Only fields with values, as a two-column list; pins and catches as short lines.
-    @ViewBuilder
-    private var factsBlock: some View {
-        let specs = ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs
-        let rows: [(String, String)] = specs.compactMap { spec in
+    /// Label and value for every field with something in it, then where the night was spent
+    /// (the night's own section, not a field: see DayView).
+    private var factRows: [(String, String)] {
+        let specs = (ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs).filter { $0.source != .overnightStop }
+        var rows: [(String, String)] = specs.compactMap { spec in
             guard let value = day.fields[spec.id], let text = ReadingFormat.text(value, kind: spec.kind, system: system) else { return nil }
             return (spec.label, text)
         }
+        if let night = day.overnight, night.confidence >= .named || !night.waypoint.name.isEmpty {
+            let w = night.waypoint
+            let name = w.name.isEmpty ? w.kind.title : "\(w.name) (\(w.kind.title.lowercased()))"
+            rows.append(("Night", [name, w.notes.isEmpty ? nil : w.notes].compactMap { $0 }.joined(separator: ". ")))
+        }
+        return rows
+    }
+
+    @ViewBuilder
+    private var factsBlock: some View {
+        let rows = factRows
         if !rows.isEmpty {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
                 ForEach(rows, id: \.0) { row in
@@ -220,6 +251,46 @@ struct ReadingDayView: View {
         if !sources.isEmpty {
             Text("Sources: " + sources.map { [$0.stationName, $0.attribution].compactMap { $0 }.joined(separator: ", ") }.joined(separator: "; "))
                 .font(.caption2).foregroundStyle(.tertiary)
+        }
+    }
+}
+
+/// Days, distance, climbing and nights out across a trip or log.
+private struct TripTotals: View {
+    let days: [JournalDay]
+    private var system: MeasurementSystemChoice { Locale.current.measurementSystem == .us ? .us : .metric }
+
+    /// A field the user corrected wins over the track summary.
+    private func total(_ source: FieldSource, track: (TrackSummary) -> Double) -> Double {
+        days.map { day in
+            let specs = ActivityCatalog.fields(for: day.activity).filter { $0.source == source }
+            for spec in specs { if case .number(let v)? = day.fields[spec.id] { return v } }
+            return day.trackSummary.map(track) ?? 0
+        }.reduce(0, +)
+    }
+
+    var body: some View {
+        let distance = total(.trackDistance) { $0.distanceMetres }
+        let climb = total(.elevationGain) { $0.elevationGainMetres }
+        let nights = days.filter { $0.overnight != nil }.count
+        HStack(spacing: 24) {
+            stat("\(days.count)", "days")
+            if distance > 0 { stat(measure(distance, .distance), "travelled") }
+            if climb > 0 { stat(measure(climb, .elevation), "climbed") }
+            if nights > 0 { stat("\(nights)", nights == 1 ? "night out" : "nights out") }
+        }
+        .padding(.top, 8)
+    }
+
+    private func measure(_ value: Double, _ kind: UnitKind) -> String {
+        let shown = Units.display(value, kind, system: system)
+        return "\(shown.value.formatted(.number.precision(.fractionLength(0)))) \(shown.symbol)"
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(value).font(.title2.weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -259,7 +330,7 @@ enum ReadingFormat {
         switch value {
         case .text(let s): return s.isEmpty ? nil : s
         case .integer(let i): return "\(i)"
-        case .bool(let b): return b ? "Yes" : nil
+        case .bool(let b): return b ? "Yes" : "No"
         case .people(let p): return p.isEmpty ? nil : p.formatted(.list(type: .and))
         case .number(let v):
             guard case .number(let unit) = kind else { return v.formatted() }

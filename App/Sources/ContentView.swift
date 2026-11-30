@@ -6,6 +6,8 @@ import JournalStore
 enum SidebarItem: Hashable {
     case trip(UUID)
     case day(UUID)
+    /// Every day of one activity, typeset: the fishing log, the ski log.
+    case log(ActivityKind)
 }
 
 /// Sidebar tree of trips, sub-trips and days (docs/plan.md, Organisation), and the selection.
@@ -18,6 +20,24 @@ struct ContentView: View {
     @State private var selection: SidebarItem?
     @State private var showingSettings = false
     @State private var pendingDelete: SidebarRow?
+    @State private var search = ""
+
+    /// Activities with days to make a log of (travel days aren't a log).
+    private var logKinds: [ActivityKind] {
+        let used = Set(allDays.map(\.activity))
+        return ActivityKind.allCases.filter { $0 != .travel && used.contains($0) }
+    }
+
+    /// Days whose title, writing, places or activity contain every word searched for.
+    private var searchResults: [JournalDay] {
+        let words = search.lowercased().split(separator: " ").map(String.init)
+        return allDays.filter { day in
+            let haystack = ([day.title, day.entryPlainText, day.summary, day.activity.title, day.trip?.name ?? "",
+                             day.overnight?.waypoint.name ?? ""] + day.sortedVisits.compactMap(\.name))
+                .joined(separator: " ").lowercased()
+            return words.allSatisfy(haystack.contains)
+        }
+    }
 
     /// Top-level trips and loose days, newest first.
     private var topLevel: [SidebarRow] {
@@ -30,11 +50,27 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: $selection) {
                 NeedsYouView { selection = $0 }
-                ForEach(topLevel) { row in
-                    SidebarRowView(row: row, delete: { pendingDelete = $0 })
+                if !search.isEmpty {
+                    Section(searchResults.isEmpty ? "No matches" : "\(searchResults.count) found") {
+                        ForEach(searchResults) { day in
+                            SidebarRowView(row: .day(day), delete: { pendingDelete = $0 })
+                        }
+                    }
+                } else {
+                    ForEach(topLevel) { row in
+                        SidebarRowView(row: row, delete: { pendingDelete = $0 })
+                    }
+                    if !logKinds.isEmpty {
+                        Section("Logs") {
+                            ForEach(logKinds) { kind in
+                                Label("\(kind.title) log", systemImage: kind.symbol).tag(SidebarItem.log(kind))
+                            }
+                        }
+                    }
                 }
             }
             .navigationTitle("Journal")
+            .searchable(text: $search, placement: .sidebar, prompt: "Search days")
             .navigationSplitViewColumnWidth(min: 220, ideal: 270)
             .safeAreaInset(edge: .bottom, spacing: 0) { SyncStatusLine() }
             .onReceive(NotificationCenter.default.publisher(for: .newDay)) { _ in addToday() }
@@ -60,8 +96,11 @@ struct ContentView: View {
                         if let day = allDays.first(where: { $0.id == id }) { DayView(day: day, select: { selection = $0 }) }
                     case .trip(let id):
                         if let trip = allTrips.first(where: { $0.id == id }) { TripView(trip: trip, select: { selection = $0 }) }
+                    case .log(let kind):
+                        ReadingView(scope: .log(kind, allDays))
                     case nil:
-                        ContentUnavailableView("Nothing selected", systemImage: "book.closed")
+                        ContentUnavailableView("Nothing selected", systemImage: "book.closed",
+                                               description: Text(allDays.isEmpty ? "Waypoint drafts today on its own. Or choose New › Today to start writing." : "Choose a day or trip."))
                     }
                 }
                 .toolbar {
@@ -128,7 +167,7 @@ struct ContentView: View {
         switch selection {
         case .day(let id): allDays.first { $0.id == id }.map(SidebarRow.day)
         case .trip(let id): allTrips.first { $0.id == id }.map(SidebarRow.trip)
-        case nil: nil
+        case .log, nil: nil
         }
     }
 
