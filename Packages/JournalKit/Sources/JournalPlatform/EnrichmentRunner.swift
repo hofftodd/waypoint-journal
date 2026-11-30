@@ -185,7 +185,7 @@ public extension ProviderRegistry {
     static func standard(http: any HTTPClient = URLSessionHTTPClient()) -> ProviderRegistry {
         ProviderRegistry(
             water: [USGSProvider(http: http)] + HilltopServer.newZealand.map { HilltopProvider(server: $0, http: http) },
-            snow: []
+            snow: [SnotelProvider(http: http), OpenMeteoSnowProvider(http: http)]
         )
     }
 }
