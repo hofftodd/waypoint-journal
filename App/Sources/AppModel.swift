@@ -1,0 +1,91 @@
+import SwiftUI
+import SwiftData
+import UserNotifications
+#if os(iOS)
+import BackgroundTasks
+#endif
+import JournalCore
+import JournalStore
+import JournalPlatform
+
+/// Long-lived services: capture, recording, the enrichment queue and the morning prompt.
+@MainActor @Observable
+final class AppModel {
+    static let refreshTaskID = "com.hoffmannet.TravelJournal.enrich"
+
+    let container: ModelContainer
+    let recorder: ActivityRecorder
+    @ObservationIgnored let capture: PlaceCapture
+    @ObservationIgnored let enrichment: EnrichmentRunner
+
+    init(container: ModelContainer) {
+        self.container = container
+        capture = PlaceCapture(container: container)
+        recorder = ActivityRecorder(container: container)
+        enrichment = EnrichmentRunner(container: container, registry: .standard())
+    }
+
+    /// At launch and on return to the foreground.
+    func activate() {
+        let settings = IntelligenceSettings.load()
+        capture.apply(settings.capture)
+        recorder.stopAtBattery = settings.stopRecordingAtBattery
+        queueRecentDays()
+        Task {
+            await enrichment.runDue()
+            await scheduleNightPrompts()
+        }
+        scheduleRefresh()
+    }
+
+    /// Queue lookups for the last week of days (cheap: tasks already queued are skipped).
+    private func queueRecentDays() {
+        let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
+        let days = (try? container.mainContext.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= since }))) ?? []
+        for day in days { enrichment.enqueue(for: day) }
+    }
+
+    // MARK: Morning prompt (docs/plan.md, Nights → Ask)
+
+    func scheduleNightPrompts() async {
+        let center = UNUserNotificationCenter.current()
+        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        center.removePendingNotificationRequests(withIdentifiers: ["night-prompt"])
+        let since = Calendar.current.date(byAdding: .day, value: -14, to: .now)!
+        let days = (try? container.mainContext.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= since }))) ?? []
+        let pending = days.filter { ($0.overnight?.needsUser ?? false) || ($0.overnight?.needsConfirmation ?? false) }
+        guard !pending.isEmpty else { return }
+        let content = UNMutableNotificationContent()
+        content.title = pending.count == 1 ? "Where did you camp last night?" : "\(pending.count) nights need a name"
+        content.body = pending.first?.overnight?.needsConfirmation == true
+            ? "Did you camp at \(pending.first!.overnight!.waypoint.name)?"
+            : "Tap to name the spot while you remember it."
+        content.badge = NSNumber(value: pending.count)
+        var next = DateComponents()
+        next.hour = 8
+        let trigger = UNCalendarNotificationTrigger(dateMatching: next, repeats: false)
+        try? await center.add(UNNotificationRequest(identifier: "night-prompt", content: content, trigger: trigger))
+    }
+
+    // MARK: Background refresh (iOS)
+
+    func registerBackgroundTasks() {
+        #if os(iOS)
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskID, using: nil) { task in
+            Task { @MainActor in
+                self.scheduleRefresh()
+                await self.enrichment.runDue()
+                task.setTaskCompleted(success: true)
+            }
+        }
+        #endif
+    }
+
+    private func scheduleRefresh() {
+        #if os(iOS)
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
+        request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+        #endif
+    }
+}
