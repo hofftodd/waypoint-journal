@@ -3,7 +3,7 @@ import CoreLocation
 import SwiftData
 import JournalCore
 import JournalStore
-#if canImport(UIKit)
+#if os(iOS)
 import UIKit
 #endif
 
@@ -183,7 +183,7 @@ public final class ActivityRecorder {
     private static var lowPowerMode: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
 
     private static func batteryLevel() -> Double? {
-        #if canImport(UIKit) && !os(watchOS)
+        #if os(iOS)
         UIDevice.current.isBatteryMonitoringEnabled = true
         let level = UIDevice.current.batteryLevel
         return level < 0 ? nil : Double(level)
