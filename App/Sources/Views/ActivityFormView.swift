@@ -36,6 +36,8 @@ struct ActivityFormView: View {
     private func row(_ spec: FieldSpec) -> some View {
         let auto = spec.source != .manual && values[spec.id] != nil && !values.userEdited.contains(spec.id)
         switch spec.kind {
+        case .text where spec.source == .weatherSummary:
+            WeatherPicker(label: spec.label, text: textBinding(spec.id), isAutomatic: auto)
         case .text:
             LabeledContent {
                 TextField(spec.label, text: textBinding(spec.id), prompt: Text(spec.placeholder ?? ""))

@@ -148,7 +148,9 @@ public final class EnrichmentRunner {
     private func apply(_ w: WeatherSummary, to day: JournalDay) {
         fill(day) { source in
             switch source {
-            case .weatherSummary: .text(w.condition)
+            case .weatherSummary:
+                // Kinds the icons can show; WeatherKit's own words when none match.
+                .text(WeatherKind.kinds(condition: w.condition, windKph: w.windKph).nonEmpty.map(WeatherKind.text(for:)) ?? w.condition)
             case .airTempHigh: w.highC.map { .number($0) }
             case .airTempLow: w.lowC.map { .number($0) }
             case .wind: w.windKph.map { .text("\(Int($0.rounded())) km/h \(w.windDirection ?? "")".trimmingCharacters(in: .whitespaces)) }
@@ -235,4 +237,8 @@ extension DayFacts {
                   places: day.sortedVisits.compactMap(\.name), weather: weather, fieldLines: lines, night: night,
                   facts: day.discoveredFacts.filter { $0.status == .accepted }.map { "\($0.label): \($0.value)" })
     }
+}
+
+private extension Array {
+    var nonEmpty: Self? { isEmpty ? nil : self }
 }

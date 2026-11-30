@@ -123,7 +123,17 @@ private struct ConditionsSection: View {
                         Text([w.highC.map { measure($0, .temperature) }, w.lowC.map { measure($0, .temperature) }]
                             .compactMap { $0 }.joined(separator: " / "))
                     } label: {
-                        Label(w.condition, systemImage: w.symbol)
+                        HStack(spacing: 8) {
+                            // WeatherKit's own symbol for its description, then wind when it blew.
+                            Image(systemName: w.symbol).symbolRenderingMode(.multicolor)
+                            if (w.windKph ?? 0) >= 30 {
+                                Image(systemName: "wind").symbolRenderingMode(.multicolor)
+                            }
+                            Text(w.condition)
+                        }
+                    }
+                    if let wind = w.windKph {
+                        LabeledContent("Wind", value: "\(measure(wind / 3.6, .speed)) \(w.windDirection ?? "")")
                     }
                     source(w.source)
                 }

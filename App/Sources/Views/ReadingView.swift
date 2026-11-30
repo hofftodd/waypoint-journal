@@ -144,6 +144,18 @@ struct ReadingDayView: View {
                     Text(day.sortedVisits.compactMap(\.name).joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
+                if !day.weatherKinds.isEmpty {
+                    HStack(spacing: 8) {
+                        WeatherIcons(kinds: day.weatherKinds, size: .title3)
+                        if let w = day.conditions.weather, let high = w.highC {
+                            Text([high, w.lowC].compactMap { $0 }
+                                .map { Units.display($0, .temperature, system: system) }
+                                .map { "\($0.value.formatted(.number.precision(.fractionLength(0)))) \($0.symbol)" }
+                                .joined(separator: " / "))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
             if !day.entryPlainText.isEmpty {
                 MarkdownText(day.entryMarkdown)

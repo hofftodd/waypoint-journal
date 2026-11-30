@@ -235,8 +235,11 @@ private struct DayRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(day.title.isEmpty ? day.date.formatted(.dateTime.weekday(.abbreviated).month().day()) : day.title)
                 .lineLimit(1)
-            Label(day.activity.title, systemImage: day.activity.symbol)
-                .font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Label(day.activity.title, systemImage: day.activity.symbol)
+                    .font(.caption).foregroundStyle(.secondary)
+                WeatherIcons(kinds: day.weatherKinds, size: .caption)
+            }
         }
         }
     }
