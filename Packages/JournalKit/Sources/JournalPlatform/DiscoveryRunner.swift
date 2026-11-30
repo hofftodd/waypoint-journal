@@ -1,0 +1,147 @@
+import Foundation
+import PDFKit
+import JournalCore
+import JournalStore
+
+/// Researches a day's place and activity (docs/plan.md, Discovery → Pipeline) and applies
+/// what survives verification: facts, field values, extra fields, and wilderness camps.
+@MainActor
+public struct DiscoveryRunner {
+    let http: any HTTPClient
+    let chain: ResearchModelChain
+    let wikipedia: WikipediaProvider
+    let wikivoyage: WikipediaProvider
+    let overpass: OverpassProvider
+    let maxPages = 6
+
+    public init(http: any HTTPClient = URLSessionHTTPClient(), chain: ResearchModelChain) {
+        self.http = http
+        self.chain = chain
+        wikipedia = WikipediaProvider(http: http)
+        wikivoyage = WikipediaProvider(http: http, host: "en.wikivoyage.org", id: "wikivoyage")
+        overpass = OverpassProvider(http: http)
+    }
+
+    /// Nights on this day that research could help name.
+    static func wantsCamps(_ day: JournalDay) -> Bool {
+        guard [.rafting, .hiking, .camping, .biking].contains(day.activity) else { return false }
+        return (day.overnight?.confidence ?? .unknown) < .researched
+    }
+
+    public func run(for day: JournalDay, at coordinate: Coordinate) async throws {
+        // 2. Gather
+        let features = (try? await overpass.features(near: coordinate, within: 5000)) ?? []
+        let specs = ActivityCatalog.fields(for: day.activity)
+        let unfilled = Dictionary(uniqueKeysWithValues: specs
+            .filter { $0.source != .manual && day.fields[$0.id] == nil }
+            .map { ($0.id, $0.label) })
+        let context = DiscoveryContext(activity: day.activity, date: day.date, coordinate: coordinate,
+                                       placeNames: day.sortedVisits.compactMap(\.name),
+                                       features: features, unfilledFields: unfilled,
+                                       lookingForCamps: Self.wantsCamps(day))
+
+        // 3. Plan, then search
+        let plan = try await DiscoverySteps.plan(context, using: chain)
+        var results: [SearchResult] = (try? await wikipedia.nearby(coordinate, radiusMetres: 10000, limit: 3)) ?? []
+        for query in plan.queries {
+            results += (try? await wikipedia.search(query, near: coordinate, limit: 2)) ?? []
+            results += (try? await wikivoyage.search(query, near: coordinate, limit: 1)) ?? []
+        }
+        var seen = Set<URL>()
+        let pages = results.filter { seen.insert($0.url).inserted }.prefix(maxPages)
+
+        // 4–6. Fetch, extract, verify
+        let contextTokens = await chain.contextTokens()
+        var facts: [DiscoveredFact] = []
+        var camps: [CampListing] = []
+        var extraFields: [SuggestedField] = []
+        for result in pages {
+            guard let page = await fetch(result) else { continue }
+            if context.lookingForCamps {
+                // Common guide formats need no model (CampListParser); the model covers the rest.
+                camps += CampListParser.parse(page.text, sourceURL: page.url)
+            }
+            for chunk in DiscoverySteps.chunks(of: page.text, contextTokens: contextTokens).prefix(4) {
+                guard let extraction = try? await DiscoverySteps.extract(context, chunk: chunk, from: page, using: chain) else { continue }
+                for candidate in extraction.facts {
+                    if case .success(let fact) = FactVerifier.verify(candidate, page: page, day: day.interval, timeZone: day.timeZone) {
+                        facts.append(fact)
+                    }
+                }
+                camps += extraction.camps.filter { FactVerifier.verify($0, page: page) }
+                extraFields += extraction.suggestedFields
+            }
+        }
+
+        // 7–8. Merge and apply
+        apply(facts: facts, fields: extraFields, to: day)
+        if !camps.isEmpty { applyCamps(camps, to: day) }
+    }
+
+    /// Wikipedia and Wikivoyage pages come from their APIs as plain text; anything else is
+    /// fetched and reduced to text (HTML or PDF).
+    private func fetch(_ result: SearchResult) async -> SourceDocument? {
+        if result.providerID == "wikipedia" || result.providerID == "wikivoyage" {
+            let api = result.providerID == "wikipedia" ? wikipedia : wikivoyage
+            return try? await api.page(title: result.title)
+        }
+        guard let data = try? await http.data(from: result.url) else { return nil }
+        if data.starts(with: Data("%PDF".utf8)), let pdf = PDFDocument(data: data), let text = pdf.string {
+            return SourceDocument(url: result.url, title: result.title, text: text)
+        }
+        guard let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else { return nil }
+        return HTMLText.document(html: html, url: result.url)
+    }
+
+    private func apply(facts: [DiscoveredFact], fields: [SuggestedField], to day: JournalDay) {
+        // Dedupe by label (keep the first, which came from the most relevant page); skip ones dismissed before.
+        let dismissed = Set(day.discoveredFacts.filter { $0.status == .dismissed }.map { $0.label.lowercased() })
+        var existing = Set(day.discoveredFacts.map { $0.label.lowercased() })
+        var merged = day.discoveredFacts
+        for fact in facts where !dismissed.contains(fact.label.lowercased()) && existing.insert(fact.label.lowercased()).inserted {
+            merged.append(fact)
+            if merged.filter({ $0.status != .dismissed }).count >= 12 { break }
+        }
+        day.discoveredFacts = merged
+
+        // Facts that name a field fill it, unless the user already did.
+        var values = day.fields
+        for fact in merged where fact.status != .dismissed {
+            guard let id = fact.fieldID else { continue }
+            values.setAutomatically(id, fact.number.map { .number($0) } ?? .text(fact.value))
+        }
+        day.fields = values
+
+        // Up to 5 suggested fields that aren't already in the catalog.
+        let taken = Set((ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs).map { $0.label.lowercased() })
+        var extras = day.extraFieldSpecs
+        for f in fields where !taken.contains(f.label.lowercased()) && extras.count < 5 {
+            let kind: FieldKind = switch f.kind {
+            case "number": .number(f.unit ?? .none)
+            case "integer": .integer
+            case "toggle": .toggle
+            case "choice" where !f.choices.isEmpty: .choice(f.choices)
+            default: .text
+            }
+            let id = "\(day.activity.rawValue).extra.\(f.label.lowercased().filter { $0.isLetter || $0.isNumber })"
+            guard !extras.contains(where: { $0.id == id }) else { continue }
+            extras.append(FieldSpec(id, f.label, kind, section: "Found for this place"))
+        }
+        day.extraFieldSpecs = extras
+    }
+
+    /// Match the night to a researched camp list. Single-night version: the trip-wide
+    /// alignment runs from the trip once every night has a location (CampMatcher).
+    private func applyCamps(_ camps: [CampListing], to day: JournalDay) {
+        guard let stay = day.overnight, let c = stay.waypoint.coordinate else { return }
+        let nearest = camps.compactMap { camp in camp.coordinate.map { (camp, $0.distance(to: c)) } }
+            .filter { $0.1 <= 300 }.min { $0.1 < $1.1 }?.0
+        guard let camp = nearest else { return }
+        var w = stay.waypoint
+        w.name = camp.name
+        w.notes = camp.description
+        day.suggestOvernight(OvernightStay(waypoint: w, confidence: .researched,
+                                           reason: "Matches \(camp.name) on a camp list (\(camp.sourceURL.host() ?? "source"))",
+                                           hoursAtLocation: stay.hoursAtLocation))
+    }
+}

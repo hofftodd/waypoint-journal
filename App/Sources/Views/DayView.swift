@@ -1,11 +1,13 @@
 import SwiftUI
 import JournalCore
 import JournalStore
+import JournalPlatform
 
 /// One day's entry, in the section order fixed in docs/plan.md (UI conventions).
 struct DayView: View {
     @Bindable var day: JournalDay
     @State private var writing = false
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Form {
@@ -17,6 +19,16 @@ struct DayView: View {
             NightSection(day: day)
             ConditionsSection(conditions: day.conditions)
             DiscoveredFactsSection(facts: Binding { day.discoveredFacts } set: { day.discoveredFacts = $0 })
+            if IntelligenceSettings.load().discovery == .askFirst, !day.discoveryApproved, day.coordinate != nil {
+                Section {
+                    Button("Look up facts about this place", systemImage: "magnifyingglass") {
+                        day.discoveryApproved = true
+                        model.enrichment.enqueue(for: day)
+                    }
+                } footer: {
+                    Text("Sends the place, activity and date to search sites and the AI model; never your photos or writing.")
+                }
+            }
             entrySection
         }
         .formStyle(.grouped)

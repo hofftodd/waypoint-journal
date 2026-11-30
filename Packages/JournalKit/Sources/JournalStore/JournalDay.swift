@@ -25,6 +25,8 @@ public final class JournalDay {
     /// from the entry; the user can insert it into the entry if they want it there.
     public var summary: String = ""
     public var titleIsUserEdited: Bool = false
+    /// With Settings → Research → Ask first: the user tapped "Look up" for this day.
+    public var discoveryApproved: Bool = false
     public var statusRaw: String = DayStatus.draft.rawValue
     public var activityRaw: String?
     public var activitySourceRaw: String?

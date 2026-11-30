@@ -128,8 +128,18 @@ public final class EnrichmentRunner {
             day.summary = writing.summary
             day.writingPrompts = writing.prompts
         case .discovery:
-            // Wired to DiscoveryRunner once it lands (docs/plan.md, Discovery).
-            throw DeferredTask()
+            let settings = IntelligenceSettings.load()
+            switch settings.discovery {
+            case .off: return
+            case .askFirst where !day.discoveryApproved: throw DeferredTask()
+            default: break
+            }
+            // Research after the providers ran, so it knows which fields are still empty.
+            let dayID = day.id
+            let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
+                predicate: #Predicate { $0.dayID == dayID }))) ?? []
+            if pending.contains(where: { [.weather, .water, .snow, .placeName].contains($0.kind) && !$0.isExhausted }) { throw DeferredTask() }
+            try await DiscoveryRunner(chain: settings.modelChain()).run(for: day, at: task.coordinate)
         }
     }
 
