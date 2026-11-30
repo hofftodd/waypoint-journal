@@ -46,7 +46,7 @@ inches, miles, feet. Conversion helpers live in `JournalCore/Units.swift`.
 
 ```swift
 public struct Coordinate: Codable, Hashable, Sendable { latitude: Double; longitude: Double }
-public enum ActivityKind: String, Codable, CaseIterable, Sendable { case fishing, skiing, hiking, biking, rafting, roadTrip, travel }  // .travel is the default
+public enum ActivityKind: String, Codable, CaseIterable, Sendable { case fishing, skiing, hiking, biking, rafting, camping, roadTrip, travel }  // .travel is the default
 public enum FieldKind   // text, longText, number(UnitKind), integer, toggle, choice([String]), people, catches, waypoints([WaypointKind])
 public enum UnitKind    // temperature, flow, snowDepth, distance, elevation, duration, length, mass, speed, none
 public enum FieldSource // where the draft gets the value; .manual means the user fills it
@@ -212,6 +212,54 @@ any depth: "New Zealand 2026" → "Otago bike trip" (3 days), "Routeburn backpac
   with its own heading, entry and days, then its totals (distance, nights, fish).
 - Discovery and multi-day recording treat a sub-trip with an activity as one outing: the
   track and pins of a 3-day bike trip show on the sub-trip's map.
+
+## Nights (where the user slept)
+
+Every day records the night that follows it, whatever the activity: on a multi-day river
+or bike trip, remembering each camp is a main purpose of the journal.
+- `JournalDay.overnight: OvernightStay?` (`JournalCore/Overnight.swift`): a `Waypoint`
+  (`.campsite`, `.lodging` or `.hut`), a confidence (unknown < locationOnly < described <
+  named < confirmed), a reason, and hours at the spot. Fields with source `.overnightStop`
+  (camping, rafting, hiking, biking, road trip, travel) show and edit this same value.
+- **Locate** (`OvernightInference.locate`, pure, tested): from the device's location
+  samples and visits between 21:00 on the day and 06:00 the next morning (local time),
+  cluster fixes within 150 m and take the cluster with the most time; it counts if it has
+  ≥ 4 h. GPS only, so it works offline.
+- **Name** (`OvernightInference.name`, pure, tested), given nearby OSM features (fetched
+  when online; `FeatureProvider`): a `tourism=camp_site|camp_pitch|caravan_site` or
+  `tourism=alpine_hut|wilderness_hut` within 150 m → `named` campsite or hut; a lodging
+  (`tourism=hotel|motel|guest_house|hostel|chalet|apartment`) within 100 m → `named`
+  lodging; else a description from the nearest named waterway within 300 m and the nearest
+  named place, bridge or peak ("Camp on Shotover River, 2.1 km NE of Skippers Bridge") →
+  `described`; else `locationOnly`. MapKit POIs are a second source for lodging names.
+- **Research wilderness camps** (`CampResearch`, part of Discovery): OSM rarely has river
+  and backcountry camps (a Main Salmon float is days from a road). When a night is below
+  `named` on a rafting, hiking or camping day, discovery looks for camp lists for that
+  river or trail (Forest Service / DOC river and track guides, permit pages, guidebooks,
+  trip reports) and extracts `CampListing { name, riverMile?, coordinate?, side (left /
+  right / nil), description, sourceURL, quote }` through the same extract-and-verify
+  steps. Matching (`CampMatcher`, pure, tested):
+  1. Listings with coordinates: nearest within 300 m.
+  2. Listings with river miles: the user's own track gives each night's distance along
+     the route from the put-in (`TrackAnalysis` distance up to the night's fix; the put-in
+     is the trip's first recorded point on the water, or a `.putIn` pin). Convert to the
+     listing's unit and match within ±0.75 mi, choosing an offset that best fits all
+     nights of the trip together: nights are in order, so their camps must be in
+     increasing mile order (monotonic alignment, small dynamic program).
+  3. Text only: leave it for the user, with the listings as choices.
+  A match sets confidence `researched` (between `described` and `named`): the morning
+  prompt (or the first prompt after the trip, since there's no signal on the river) asks
+  "Did you camp at Lower Cache Bar (mile 31.5)?" with Yes / Pick another / Name it. The
+  river's listings are saved as `PlaceKnowledge` for the river, so the next trip on it
+  matches without searching. Listings shown to the user always link their source.
+- **Ask**: at 08:00 local the next morning, if the night is `unknown`, `locationOnly` or
+  `researched` (to confirm)
+  and the user hasn't entered it, a notification "Where did you camp last night?" opens a
+  sheet with the spot pinned on a map, recent campsite names from the trip, and a name
+  field. Unanswered nights collect in a "Needs you" list (sidebar badge). Asking works
+  offline; naming from OSM catches up when online, but never overrides `confirmed`.
+- Discovery can add facts about a named campsite (facilities, booking), like any place.
+- Trip maps show each night's stay as a numbered tent or bed pin.
 
 ## Featured photos
 

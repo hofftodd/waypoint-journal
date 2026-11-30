@@ -102,6 +102,20 @@ public enum ActivityCatalog {
                 FieldSpec("rafting.dayOfTrip", "Day of trip", .integer, section: "Trip"),
                 FieldSpec("rafting.swims", "Swims", .integer, section: "Trip"),
             ]
+        case .camping:
+            return [
+                FieldSpec("camping.campsite", "Campsite", .waypoints([.campsite]), source: .overnightStop, section: "Camp"),
+                FieldSpec("camping.siteType", "Kind of site", .choice(["Developed campground", "DOC campsite", "Dispersed", "Backcountry", "River camp", "Beach", "Hut", "Holiday park"]), section: "Camp"),
+                FieldSpec("camping.siteNumber", "Site", .text, section: "Camp", placeholder: "e.g. 14"),
+                FieldSpec("camping.shelter", "Shelter", .choice(["Tent", "Campervan", "Rooftop tent", "Hammock", "Bivy", "Under the stars", "Hut"]), section: "Camp"),
+                FieldSpec("camping.nightLow", "Overnight low", .number(.temperature), source: .airTempLow, section: "Camp"),
+                FieldSpec("camping.water", "Water", .choice(["Tap", "Stream or river (treated)", "Carried in", "None"]), section: "Camp"),
+                FieldSpec("camping.toilet", "Toilet", .choice(["Flush", "Long drop", "Groover / carry out", "None"]), section: "Camp"),
+                FieldSpec("camping.fire", "Campfire", .toggle, section: "Camp"),
+                FieldSpec("camping.cost", "Cost", .text, section: "Camp"),
+                FieldSpec("camping.bugs", "Sandflies or bugs", .choice(["None", "Some", "Bad", "Unbearable"]), section: "Camp"),
+                FieldSpec("camping.wouldReturn", "Would camp here again", .toggle, section: "Camp"),
+            ]
         case .roadTrip:
             return [
                 FieldSpec("roadTrip.route", "Route", .text, section: "Drive", placeholder: "e.g. Queenstown to Te Anau"),

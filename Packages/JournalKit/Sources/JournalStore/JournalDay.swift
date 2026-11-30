@@ -38,6 +38,8 @@ public final class JournalDay {
     public var writingPromptsData: Data?
     public var conditionsData: Data?
     public var trackSummaryData: Data?
+    /// Where the user slept after this day (docs/plan.md, Nights).
+    public var overnightData: Data?
     /// Where the day mostly happened; used for lookups that need one point.
     public var latitude: Double?
     public var longitude: Double?
@@ -150,6 +152,24 @@ public final class JournalDay {
     public var trackSummary: TrackSummary? {
         get { decode(trackSummaryData) }
         set { trackSummaryData = encode(newValue); touch() }
+    }
+
+    public var overnight: OvernightStay? {
+        get { decode(overnightData) }
+        set { overnightData = encode(newValue); touch() }
+    }
+
+    /// The app's guess; ignored once the user has entered or confirmed the night.
+    public func suggestOvernight(_ stay: OvernightStay) {
+        guard overnight?.confidence != .confirmed, stay.confidence >= (overnight?.confidence ?? .unknown) else { return }
+        overnight = stay
+    }
+
+    public func setOvernightByUser(_ waypoint: Waypoint) {
+        var w = waypoint
+        w.isSuggested = false
+        overnight = OvernightStay(waypoint: w, confidence: .confirmed, reason: "Entered by you",
+                                  hoursAtLocation: overnight?.hoursAtLocation ?? 0)
     }
 
     public var coordinate: Coordinate? {
