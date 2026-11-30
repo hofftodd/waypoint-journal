@@ -1,0 +1,102 @@
+import Foundation
+import SwiftData
+import JournalCore
+import JournalStore
+
+/// Builds or refreshes a day's draft (docs/plan.md, Capture → 8 pm draft): track summary,
+/// the night after it, the activity choice, photo suggestions, then queues the lookups.
+/// Works offline: everything here except naming the night from map data runs on device.
+@MainActor
+public struct DraftBuilder {
+    let container: ModelContainer
+    let enrichment: EnrichmentRunner
+    let overpass = OverpassProvider(http: URLSessionHTTPClient())
+
+    public init(container: ModelContainer, enrichment: EnrichmentRunner) {
+        self.container = container
+        self.enrichment = enrichment
+    }
+
+    public func build(_ day: JournalDay) async {
+        let context = container.mainContext
+        let points = DaySignalsBuilder.samples(for: day, in: context)
+
+        // Track: summary from the day's fixes; a recorded track wins over sparse background fixes.
+        if points.count >= 10 { day.trackSummary = TrackAnalysis.summarize(points) }
+        if day.coordinate == nil {
+            day.coordinate = day.sortedVisits.max { ($0.duration ?? 0) < ($1.duration ?? 0) }?.coordinate ?? points.first?.coordinate
+        }
+
+        await updateNight(day, in: context)
+
+        // Activity: on-device model with rules as evidence (never overrides the user's pick).
+        if day.activitySource != .user {
+            let photos = await PhotoScanner().candidates(in: day.interval)
+            let signals = await DaySignalsBuilder.signals(for: day, photos: photos, in: context)
+            day.activityGuesses = ActivityInference.guesses(signals)
+            if let choice = await ActivityChooser.choose(signals, using: IntelligenceSettings.load().modelChain()) {
+                day.suggestActivity(choice.kind, source: choice.decidedBy == "rules" ? .rules : .ai, reason: choice.reason)
+            }
+            await suggestPhotos(photos, for: day, in: context)
+        }
+
+        fillTrackFields(day)
+        try? context.save()
+        enrichment.enqueue(for: day)
+    }
+
+    /// The night after `day`: locate from fixes 21:00–06:00, then name from nearby map data
+    /// when online. Never replaces a confirmed night.
+    func updateNight(_ day: JournalDay, in context: ModelContext) async {
+        guard day.overnight?.confidence != .confirmed else { return }
+        let nightStart = day.interval.end.addingTimeInterval(-3 * 3600)        // 21:00
+        let nightEnd = day.interval.end.addingTimeInterval(6 * 3600)           // 06:00 next day
+        let descriptor = FetchDescriptor<LocationSample>(
+            predicate: #Predicate { $0.timestamp >= nightStart && $0.timestamp < nightEnd },
+            sortBy: [SortDescriptor(\.timestamp)])
+        let nightPoints = ((try? context.fetch(descriptor)) ?? []).map(\.trackPoint)
+        guard let spot = OvernightInference.locate(points: nightPoints, evening: day.date, timeZone: day.timeZone) else { return }
+        let features = (try? await overpass.features(near: spot.coordinate, within: 5000)) ?? []
+        day.suggestOvernight(OvernightInference.name(location: spot.coordinate, hours: spot.hours, features: features))
+    }
+
+    func suggestPhotos(_ candidates: [PhotoCandidate], for day: JournalDay, in context: ModelContext) async {
+        let already = Set((day.photos ?? []).compactMap(\.localIdentifier))
+        let picks = PhotoRanking.suggest(candidates.filter { !already.contains($0.id) },
+                                         visits: day.sortedVisits.map(\.coordinate))
+        let start = ((day.photos ?? []).map(\.order).max() ?? -1) + 1
+        for (i, pick) in picks.enumerated() {
+            guard let data = await PhotoScanner.imageData(for: pick.id),
+                  let photo = PhotoImport.makePhoto(data: data, localIdentifier: pick.id) else { continue }
+            photo.accepted = false           // a suggestion until the user adds it
+            photo.score = pick.score
+            photo.suggestionReason = pick.reason
+            photo.order = start + i
+            context.insert(photo)
+            photo.day = day
+        }
+    }
+
+    /// Distance, climbing, runs etc. into fields the user hasn't edited.
+    func fillTrackFields(_ day: JournalDay) {
+        guard let t = day.trackSummary else { return }
+        var values = day.fields
+        for spec in ActivityCatalog.fields(for: day.activity) {
+            let v: FieldValue? = switch spec.source {
+            case .trackDistance: t.distanceMetres > 0 ? .number(t.distanceMetres) : nil
+            case .elevationGain: t.elevationGainMetres > 0 ? .number(t.elevationGainMetres) : nil
+            case .highPoint: t.highPointMetres.map { .number($0) }
+            case .movingTime, .drivingTime: t.movingTimeSeconds > 0 ? .number(t.movingTimeSeconds) : nil
+            case .maxSpeed: t.maxSpeedMPS > 0 ? .number(t.maxSpeedMPS) : nil
+            case .averageSpeed: t.averageMovingSpeedMPS > 0 ? .number(t.averageMovingSpeedMPS) : nil
+            case .skiRuns: t.skiRuns > 0 ? .integer(t.skiRuns) : nil
+            case .skiVertical: t.skiVerticalMetres > 0 ? .number(t.skiVerticalMetres) : nil
+            case .placesVisited: day.sortedVisits.isEmpty ? nil : .text(day.sortedVisits.map(\.displayName).joined(separator: "\n"))
+            case .primaryPlace: day.sortedVisits.max { ($0.duration ?? 0) < ($1.duration ?? 0) }.flatMap { $0.name.map { .text($0) } }
+            default: nil
+            }
+            if let v { values.setAutomatically(spec.id, v) }
+        }
+        day.fields = values
+    }
+}

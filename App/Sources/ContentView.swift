@@ -15,6 +15,7 @@ struct ContentView: View {
     @Query(sort: \JournalDay.date, order: .reverse) private var allDays: [JournalDay]
     @Query private var allTrips: [Trip]
     @State private var selection: SidebarItem?
+    @State private var showingSettings = false
 
     /// Top-level trips and loose days, newest first.
     private var topLevel: [SidebarRow] {
@@ -33,7 +34,7 @@ struct ContentView: View {
             }
             .navigationTitle("Journal")
             .toolbar {
-                NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gear") }
+                Button("Settings", systemImage: "gear") { showingSettings = true }
                 RecordingControls()
                 Menu {
                     Button("Today", systemImage: "calendar", action: addToday)
@@ -43,14 +44,29 @@ struct ContentView: View {
                 }
             }
         } detail: {
-            switch selection {
-            case .day(let id):
-                if let day = allDays.first(where: { $0.id == id }) { DayView(day: day) }
-            case .trip(let id):
-                if let trip = allTrips.first(where: { $0.id == id }) { TripView(trip: trip, select: { selection = $0 }) }
-            case nil:
-                ContentUnavailableView("Nothing selected", systemImage: "book.closed")
+            // Its own stack, so Read (and other pushes) get a Back button; reset per selection.
+            NavigationStack {
+                switch selection {
+                case .day(let id):
+                    if let day = allDays.first(where: { $0.id == id }) { DayView(day: day) }
+                case .trip(let id):
+                    if let trip = allTrips.first(where: { $0.id == id }) { TripView(trip: trip, select: { selection = $0 }) }
+                case nil:
+                    ContentUnavailableView("Nothing selected", systemImage: "book.closed")
+                }
             }
+            .id(selection)
+        }
+        .sheet(isPresented: $showingSettings) {
+            NavigationStack {
+                SettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showingSettings = false } }
+                    }
+            }
+            #if os(macOS)
+            .frame(minWidth: 520, minHeight: 600)
+            #endif
         }
     }
 
