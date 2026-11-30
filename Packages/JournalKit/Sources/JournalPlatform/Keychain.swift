@@ -67,7 +67,7 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
     /// The model chain these settings describe.
     public func modelChain() -> ResearchModelChain {
         var apple: [any ResearchModel] = []
-        if useApplePCC { apple.append(AppleResearchModel(.privateCloudCompute)) }
+        if useApplePCC && AppleResearchModel.privateCloudComputeEntitled { apple.append(AppleResearchModel(.privateCloudCompute)) }
         if useAppleOnDevice { apple.append(AppleResearchModel(.onDevice)) }
         var own: [any ResearchModel] = []
         let urls = serverURLs.compactMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }

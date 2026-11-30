@@ -13,10 +13,20 @@ public struct AppleResearchModel: ResearchModel {
 
     public var id: String { kind == .privateCloudCompute ? "apple.pcc" : "apple.device" }
 
+    /// Whether this build carries `com.apple.developer.private-cloud-compute`. Creating a
+    /// `PrivateCloudComputeLanguageModel` without it is a fatal error, not a thrown one, so
+    /// the model is never touched unless the app's Info.plist says the entitlement is there
+    /// (`WaypointPrivateCloudCompute`, set in project.yml alongside the entitlement).
+    public static var privateCloudComputeEntitled: Bool {
+        Bundle.main.object(forInfoDictionaryKey: "WaypointPrivateCloudCompute") as? Bool == true
+    }
+
     public func contextTokens() async throws -> Int {
         switch kind {
-        case .privateCloudCompute: try await PrivateCloudComputeLanguageModel().contextSize
-        case .onDevice: SystemLanguageModel.default.contextSize
+        case .privateCloudCompute:
+            guard Self.privateCloudComputeEntitled else { throw ResearchModelError.unavailable("Private Cloud Compute not enabled for this build") }
+            return try await PrivateCloudComputeLanguageModel().contextSize
+        case .onDevice: return SystemLanguageModel.default.contextSize
         }
     }
 
@@ -33,6 +43,7 @@ public struct AppleResearchModel: ResearchModel {
             let session: LanguageModelSession
             switch kind {
             case .privateCloudCompute:
+                guard Self.privateCloudComputeEntitled else { throw ResearchModelError.unavailable("Private Cloud Compute not enabled for this build") }
                 let model = PrivateCloudComputeLanguageModel()
                 guard model.isAvailable else { throw ResearchModelError.unavailable("Private Cloud Compute unavailable") }
                 if case .limitReached = model.quotaUsage.status {

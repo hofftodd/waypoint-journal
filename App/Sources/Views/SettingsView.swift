@@ -37,9 +37,16 @@ struct SettingsView: View {
                 Text("Research sends place names, coordinates, the activity and the date to the sites it searches and to the AI model. It never sends your photos or your writing.")
             }
 
-            Section("Apple models") {
+            Section {
                 Toggle("Private Cloud Compute", isOn: $settings.useApplePCC)
+                    .disabled(!AppleResearchModel.privateCloudComputeEntitled)
                 Toggle("On this device", isOn: $settings.useAppleOnDevice)
+            } header: {
+                Text("Apple models")
+            } footer: {
+                if !AppleResearchModel.privateCloudComputeEntitled {
+                    Text("Private Cloud Compute isn't enabled for this build yet. Research uses the on-device model, then your model server.")
+                }
             }
 
             Section {

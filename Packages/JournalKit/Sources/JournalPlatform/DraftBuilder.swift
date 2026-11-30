@@ -58,6 +58,8 @@ public struct DraftBuilder {
         guard let spot = OvernightInference.locate(points: nightPoints, evening: day.date, timeZone: day.timeZone) else { return }
         let features = (try? await overpass.features(near: spot.coordinate, within: 5000)) ?? []
         day.suggestOvernight(OvernightInference.name(location: spot.coordinate, hours: spot.hours, features: features))
+        // A newly located night may now line up with camp lists found earlier in the trip.
+        if let trip = day.trip { TripCamps.align(trip, in: context) }
     }
 
     func suggestPhotos(_ candidates: [PhotoCandidate], for day: JournalDay, in context: ModelContext) async {

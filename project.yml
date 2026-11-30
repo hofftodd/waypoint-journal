@@ -48,6 +48,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         UILaunchScreen: {}
         ITSAppUsesNonExemptEncryption: false
+        # Set true only together with the com.apple.developer.private-cloud-compute entitlement.
+        WaypointPrivateCloudCompute: false
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocationWhenInUseUsageDescription: Waypoint Journal records where you go so it can draft each day's entry with places, weather and conditions.
         NSLocationAlwaysAndWhenInUseUsageDescription: With Always access, Waypoint Journal notes the places you visit and records your track during an activity, even when the app is closed. Your location history stays on this device.

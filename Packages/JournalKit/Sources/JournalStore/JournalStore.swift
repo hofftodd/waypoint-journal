@@ -6,7 +6,7 @@ public enum JournalStore {
     public static let cloudKitContainer = "iCloud.com.hoffmannet.WaypointJournal"
 
     public static let syncedTypes: [any PersistentModel.Type] = [Trip.self, JournalDay.self, PlaceVisit.self, JournalPhoto.self]
-    public static let deviceTypes: [any PersistentModel.Type] = [LocationSample.self, EnrichmentTask.self]
+    public static let deviceTypes: [any PersistentModel.Type] = [LocationSample.self, EnrichmentTask.self, TripCampList.self]
 
     /// `inMemory` for tests and previews; `cloudSync` false runs without iCloud (simulator without an account).
     public static func makeContainer(inMemory: Bool = false, cloudSync: Bool = true) throws -> ModelContainer {

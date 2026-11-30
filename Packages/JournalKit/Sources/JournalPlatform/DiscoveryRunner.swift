@@ -59,7 +59,9 @@ public struct DiscoveryRunner {
             guard let page = await fetch(result) else { continue }
             if context.lookingForCamps {
                 // Common guide formats need no model (CampListParser); the model covers the rest.
-                camps += CampListParser.parse(page.text, sourceURL: page.url)
+                camps += CampListParser.parse(page.text, sourceURL: page.url,
+                                              utmZone: TripCamps.utmZone(for: coordinate),
+                                              northernHemisphere: coordinate.latitude >= 0)
             }
             for chunk in DiscoverySteps.chunks(of: page.text, contextTokens: contextTokens).prefix(4) {
                 guard let extraction = try? await DiscoverySteps.extract(context, chunk: chunk, from: page, using: chain) else { continue }
@@ -75,7 +77,15 @@ public struct DiscoveryRunner {
 
         // 7–8. Merge and apply
         apply(facts: facts, fields: extraFields, to: day)
-        if !camps.isEmpty { applyCamps(camps, to: day) }
+        if !camps.isEmpty {
+            // On a trip, every night is aligned against the trip's camp lists together;
+            // a day on its own can only match by coordinate.
+            if let trip = day.trip, let modelContext = day.modelContext {
+                TripCamps.add(camps, to: trip, in: modelContext)
+            } else {
+                applyCamps(camps, to: day)
+            }
+        }
     }
 
     /// Wikipedia and Wikivoyage pages come from their APIs as plain text; anything else is
@@ -130,8 +140,7 @@ public struct DiscoveryRunner {
         day.extraFieldSpecs = extras
     }
 
-    /// Match the night to a researched camp list. Single-night version: the trip-wide
-    /// alignment runs from the trip once every night has a location (CampMatcher).
+    /// Match a night outside any trip to a researched camp list, by coordinate only.
     private func applyCamps(_ camps: [CampListing], to day: JournalDay) {
         guard let stay = day.overnight, let c = stay.waypoint.coordinate else { return }
         let nearest = camps.compactMap { camp in camp.coordinate.map { (camp, $0.distance(to: c)) } }
