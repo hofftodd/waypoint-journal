@@ -1,0 +1,232 @@
+import Foundation
+import CoreLocation
+import SwiftData
+import JournalCore
+import JournalStore
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// What the app records (Settings → Location; docs/plan.md, Capture and Battery).
+public enum CaptureLevel: String, Codable, Sendable, CaseIterable {
+    case off
+    /// Visits + significant changes: cell/Wi-Fi based, very low power. The default.
+    case placesOnly
+    /// Also allows activity recordings (continuous GPS while one runs).
+    case placesAndRecording
+}
+
+/// Background "places" capture: visit monitoring and significant-change updates, saved as
+/// device-only `LocationSample`s and synced `PlaceVisit`s on the right day.
+@MainActor
+public final class PlaceCapture: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private let container: ModelContainer
+
+    public init(container: ModelContainer) {
+        self.container = container
+        super.init()
+        manager.delegate = self
+    }
+
+    public func apply(_ level: CaptureLevel) {
+        #if os(iOS)
+        switch level {
+        case .off:
+            manager.stopMonitoringVisits()
+            manager.stopMonitoringSignificantLocationChanges()
+        case .placesOnly, .placesAndRecording:
+            guard manager.authorizationStatus == .authorizedAlways else {
+                manager.requestAlwaysAuthorization()
+                return
+            }
+            manager.startMonitoringVisits()
+            manager.startMonitoringSignificantLocationChanges()
+        }
+        #endif
+    }
+
+    // Delegate callbacks arrive on the main thread because the manager was made there.
+    nonisolated public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let fixes = locations.map(Fix.init)
+        Task { @MainActor in self.save(fixes) }
+    }
+
+    #if os(iOS)
+    nonisolated public func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
+        let v = VisitFix(visit)
+        Task { @MainActor in self.save(v) }
+    }
+    #endif
+
+    nonisolated public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {}
+
+    private func save(_ fixes: [Fix]) {
+        let context = container.mainContext
+        for f in fixes {
+            context.insert(LocationSample(timestamp: f.time, coordinate: f.coordinate, altitude: f.altitude,
+                                          horizontalAccuracy: f.accuracy, speed: f.speed, isActivityRecording: false))
+        }
+        try? context.save()
+    }
+
+    #if os(iOS)
+    private func save(_ v: VisitFix) {
+        let context = container.mainContext
+        let day = DayStore.day(for: v.arrival ?? v.departure ?? .now, in: context)
+        // A visit is reported on arrival (departure unknown) and again on departure: update in place.
+        let existing = (day.visits ?? []).first {
+            $0.coordinate.distance(to: v.coordinate) < 100 && $0.arrival == v.arrival
+        }
+        let visit = existing ?? PlaceVisit(coordinate: v.coordinate, arrival: v.arrival, departure: v.departure)
+        visit.departure = v.departure
+        if existing == nil {
+            context.insert(visit)
+            visit.day = day
+        }
+        if day.coordinate == nil { day.coordinate = v.coordinate }
+        try? context.save()
+    }
+    #endif
+}
+
+/// An activity recording: continuous GPS while it runs (docs/plan.md, Capture).
+/// Single-day stops after 14 h; multi-day runs until stopped at lower power.
+@MainActor @Observable
+public final class ActivityRecorder {
+    public enum Mode: Sendable { case singleDay, multiDay }
+
+    public private(set) var isRecording = false
+    public private(set) var mode: Mode = .singleDay
+    public private(set) var startedAt: Date?
+    public private(set) var pointCount = 0
+    public private(set) var lastFix: Coordinate?
+    /// Battery used since start, 0...1, when the device reports it.
+    public private(set) var batteryUsed: Double?
+    public var stopAtBattery: Double = 0.20
+
+    private let container: ModelContainer
+    private var task: Task<Void, Never>?
+    #if os(iOS)
+    private var session: CLBackgroundActivitySession?
+    #endif
+    private var startBattery: Double?
+    private var lastSaved: CLLocation?
+
+    public init(container: ModelContainer) { self.container = container }
+
+    public func start(_ mode: Mode) {
+        guard !isRecording else { return }
+        self.mode = mode
+        isRecording = true
+        startedAt = .now
+        pointCount = 0
+        startBattery = Self.batteryLevel()
+        #if os(iOS)
+        session = CLBackgroundActivitySession()
+        #endif
+        let configuration: CLLocationUpdate.LiveConfiguration = mode == .multiDay || Self.lowPowerMode ? .otherNavigation : .fitness
+        task = Task { [weak self] in
+            do {
+                for try await update in CLLocationUpdate.liveUpdates(configuration) {
+                    guard let self, !Task.isCancelled else { break }
+                    if let location = update.location { self.handle(location) }
+                    if self.shouldStop() { break }
+                }
+            } catch {}
+            self?.finish()
+        }
+    }
+
+    public func stop() {
+        task?.cancel()
+        finish()
+    }
+
+    /// A one-tap pin at the latest fix (works offline). Saved into the day's matching field.
+    public func dropPin(_ kind: WaypointKind) -> Waypoint {
+        Waypoint(kind: kind, coordinate: lastFix, time: .now)
+    }
+
+    private func handle(_ location: CLLocation) {
+        guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 100 else { return }
+        // Multi-day: thin to one point per 25 m or 60 s.
+        if mode == .multiDay, let last = lastSaved,
+           location.distance(from: last) < 25, location.timestamp.timeIntervalSince(last.timestamp) < 60 { return }
+        let f = Fix(location)
+        container.mainContext.insert(LocationSample(timestamp: f.time, coordinate: f.coordinate, altitude: f.altitude,
+                                                    horizontalAccuracy: f.accuracy, speed: f.speed, isActivityRecording: true))
+        lastSaved = location
+        lastFix = f.coordinate
+        pointCount += 1
+        if pointCount % 20 == 0 { try? container.mainContext.save() }
+        if let start = startBattery, let now = Self.batteryLevel() { batteryUsed = max(0, start - now) }
+    }
+
+    private func shouldStop() -> Bool {
+        if let level = Self.batteryLevel(), level <= stopAtBattery { return true }
+        if mode == .singleDay, let startedAt, Date.now.timeIntervalSince(startedAt) > 14 * 3600 { return true }
+        return false
+    }
+
+    private func finish() {
+        guard isRecording else { return }
+        isRecording = false
+        #if os(iOS)
+        session?.invalidate()
+        session = nil
+        #endif
+        task = nil
+        try? container.mainContext.save()
+    }
+
+    private static var lowPowerMode: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
+
+    private static func batteryLevel() -> Double? {
+        #if canImport(UIKit) && !os(watchOS)
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let level = UIDevice.current.batteryLevel
+        return level < 0 ? nil : Double(level)
+        #else
+        return nil
+        #endif
+    }
+}
+
+/// Finds or creates the `JournalDay` for a date (the local day), filing it into a trip.
+@MainActor
+public enum DayStore {
+    public static func day(for date: Date, in context: ModelContext) -> JournalDay {
+        let start = Calendar.current.startOfDay(for: date)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
+        let descriptor = FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= start && $0.date < end })
+        if let existing = try? context.fetch(descriptor).first { return existing }
+        let day = JournalDay(date: date)
+        context.insert(day)
+        let roots = (try? context.fetch(FetchDescriptor<Trip>(predicate: #Predicate { $0.parent == nil }))) ?? []
+        day.fileIntoTrip(from: roots)
+        return day
+    }
+}
+
+private struct Fix: Sendable {
+    let time: Date, coordinate: Coordinate, altitude: Double?, accuracy: Double, speed: Double?
+    init(_ l: CLLocation) {
+        time = l.timestamp
+        coordinate = Coordinate(latitude: l.coordinate.latitude, longitude: l.coordinate.longitude)
+        altitude = l.verticalAccuracy >= 0 ? l.altitude : nil
+        accuracy = l.horizontalAccuracy
+        speed = l.speed >= 0 ? l.speed : nil
+    }
+}
+
+#if os(iOS)
+private struct VisitFix: Sendable {
+    let coordinate: Coordinate, arrival: Date?, departure: Date?
+    init(_ v: CLVisit) {
+        coordinate = Coordinate(latitude: v.coordinate.latitude, longitude: v.coordinate.longitude)
+        arrival = v.arrivalDate == .distantPast ? nil : v.arrivalDate
+        departure = v.departureDate == .distantFuture ? nil : v.departureDate
+    }
+}
+#endif
