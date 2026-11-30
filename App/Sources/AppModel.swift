@@ -16,10 +16,17 @@ final class AppModel {
     let container: ModelContainer
     let recorder: ActivityRecorder
     @ObservationIgnored let capture: PlaceCapture
-    @ObservationIgnored let enrichment: EnrichmentRunner
+    let enrichment: EnrichmentRunner
+    /// False when iCloud wasn't available at launch and the journal is on this device only.
+    let syncEnabled: Bool
+    /// Set by the welcome screen; nothing asks for a permission before it.
+    var onboarded = UserDefaults.standard.bool(forKey: "onboardingDone") {
+        didSet { UserDefaults.standard.set(onboarded, forKey: "onboardingDone") }
+    }
 
-    init(container: ModelContainer) {
+    init(container: ModelContainer, syncEnabled: Bool = true) {
         self.container = container
+        self.syncEnabled = syncEnabled
         capture = PlaceCapture(container: container)
         recorder = ActivityRecorder(container: container)
         enrichment = EnrichmentRunner(container: container, registry: .standard())
@@ -27,6 +34,8 @@ final class AppModel {
 
     /// At launch and on return to the foreground.
     func activate() {
+        // Permissions are asked on the welcome screen, each with its reason, not all at once here.
+        guard onboarded else { return }
         let settings = IntelligenceSettings.load()
         capture.apply(settings.capture)
         recorder.stopAtBattery = settings.stopRecordingAtBattery
@@ -60,7 +69,7 @@ final class AppModel {
 
     func scheduleNightPrompts() async {
         let center = UNUserNotificationCenter.current()
-        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return }
         center.removePendingNotificationRequests(withIdentifiers: ["night-prompt"])
         let since = Calendar.current.date(byAdding: .day, value: -14, to: .now)!
         let days = (try? container.mainContext.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= since }))) ?? []

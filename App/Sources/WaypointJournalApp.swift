@@ -21,13 +21,15 @@ struct WaypointJournalApp: App {
         }
         #endif
         let container: ModelContainer
+        var syncEnabled = true
         do {
             container = try JournalStore.makeContainer()
         } catch {
-            // No iCloud account (fresh simulator): keep working locally; sync starts once signed in.
+            // No iCloud account (fresh simulator): keep working locally and say so in the sidebar.
             container = try! JournalStore.makeContainer(cloudSync: false)
+            syncEnabled = false
         }
-        let model = AppModel(container: container)
+        let model = AppModel(container: container, syncEnabled: syncEnabled)
         model.registerBackgroundTasks()
         _model = State(initialValue: model)
     }

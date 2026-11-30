@@ -14,7 +14,7 @@ import CoreLocation
 public enum HealthWorkouts {
     private static let importedKey = "importedWorkoutRoutes"
 
-    public static var isAvailable: Bool {
+    nonisolated public static var isAvailable: Bool {
         #if canImport(HealthKit)
         HKHealthStore.isHealthDataAvailable()
         #else

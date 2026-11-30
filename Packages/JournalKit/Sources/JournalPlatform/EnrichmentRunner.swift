@@ -8,14 +8,15 @@ import JournalStore
 /// Runs queued network lookups when a connection is usable (docs/plan.md, Offline first):
 /// at launch, when the path becomes satisfied, and from a background refresh task.
 /// Every lookup asks for the day's own dates, so running days later gives that day's data.
-@MainActor
+@MainActor @Observable
 public final class EnrichmentRunner {
-    private let container: ModelContainer
-    private let registry: ProviderRegistry
-    private let weather = WeatherProvider()
-    private let monitor = NWPathMonitor()
-    private var isOnline = false
-    private var running = false
+    @ObservationIgnored private let container: ModelContainer
+    @ObservationIgnored private let registry: ProviderRegistry
+    @ObservationIgnored private let weather = WeatherProvider()
+    @ObservationIgnored private let monitor = NWPathMonitor()
+    /// Shown in the sidebar status line.
+    public private(set) var isOnline = false
+    public private(set) var running = false
 
     public init(container: ModelContainer, registry: ProviderRegistry) {
         self.container = container

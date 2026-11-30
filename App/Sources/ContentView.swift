@@ -11,6 +11,7 @@ enum SidebarItem: Hashable {
 /// Sidebar tree of trips, sub-trips and days (docs/plan.md, Organisation), and the selection.
 struct ContentView: View {
     @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var model
     @Query(filter: #Predicate<Trip> { $0.parent == nil }, sort: \Trip.startDate, order: .reverse) private var rootTrips: [Trip]
     @Query(sort: \JournalDay.date, order: .reverse) private var allDays: [JournalDay]
     @Query private var allTrips: [Trip]
@@ -35,6 +36,7 @@ struct ContentView: View {
             }
             .navigationTitle("Journal")
             .navigationSplitViewColumnWidth(min: 220, ideal: 270)
+            .safeAreaInset(edge: .bottom, spacing: 0) { SyncStatusLine() }
             .onReceive(NotificationCenter.default.publisher(for: .newDay)) { _ in addToday() }
             .onReceive(NotificationCenter.default.publisher(for: .newTrip)) { _ in addTrip() }
             .toolbar {
@@ -103,6 +105,11 @@ struct ContentView: View {
                 if allDays.isEmpty { addToday() } else { selection = .day(allDays[0].id) }
             }
         }
+        #endif
+        #if os(iOS)
+        .fullScreenCover(isPresented: Binding { !model.onboarded } set: { _ in }) { OnboardingView() }
+        #else
+        .sheet(isPresented: Binding { !model.onboarded } set: { _ in }) { OnboardingView().frame(width: 600, height: 640) }
         #endif
         .sheet(isPresented: $showingSettings) {
             NavigationStack {
