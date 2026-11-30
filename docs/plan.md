@@ -348,6 +348,18 @@ The collected facts serve the user's own writing; they never replace it.
 
 ## Capture (iPhone)
 
+### Which days get an entry
+
+A quiet day at home gets no entry; the user can always add one (+, ⌘N). `DayGate` makes a
+day on its own only when `DayWorthiness` gives a reason: the date is inside a trip; a Health
+workout of 20 min or more; the day went 5 km or more from home; a 20-minute stop that isn't
+home or a routine place; or 3+ photos taken over 1 km from home. Home is where the phone
+spends most nights (`HomeEstimate`, at least 3 of the last 30 and half of them), worked out
+on the device. Routine places (work, the gym) are stops on 4+ days of the last 3 weeks.
+Stops are logged on the device (30 days) whether or not there's a day, and copied onto a day
+when one is made. The Mac makes no days on its own. The default activity is **Home**;
+**Travel** is the fallback for a day 5 km or more from home.
+
 - Always: `CLLocationManager` visit monitoring + significant-change updates → `LocationSample`
   and `PlaceVisit`. Low battery cost; needs "Always" authorization, asked for after the user
   has used the app, with an explanation screen first.

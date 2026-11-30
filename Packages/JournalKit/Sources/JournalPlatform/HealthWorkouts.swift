@@ -40,6 +40,20 @@ public enum HealthWorkouts {
         #endif
     }
 
+    /// Workouts in `interval`, without importing their routes: for deciding whether a day
+    /// gets an entry at all.
+    public static func summaries(in interval: DateInterval) async -> [WorkoutSignal] {
+        #if canImport(HealthKit)
+        guard isAvailable, IntelligenceSettings.load().useHealthWorkouts else { return [] }
+        let predicate = HKQuery.predicateForSamples(withStart: interval.start, end: interval.end)
+        let query = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [SortDescriptor(\.startDate)])
+        guard let workouts = try? await query.result(for: store) else { return [] }
+        return workouts.map { signal(for: $0, hasRoute: false) }
+        #else
+        return []
+        #endif
+    }
+
     /// The day's workouts, after importing the routes of any not imported yet.
     public static func workouts(for day: JournalDay, in context: ModelContext) async -> [WorkoutSignal] {
         #if canImport(HealthKit)

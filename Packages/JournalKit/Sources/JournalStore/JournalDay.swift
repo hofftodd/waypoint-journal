@@ -80,7 +80,7 @@ public final class JournalDay {
         set { statusRaw = newValue.rawValue; touch() }
     }
 
-    /// The day's activity; `.travel` until the AI or the user chooses another.
+    /// The day's activity; `.home` until the AI or the user chooses another.
     public var activity: ActivityKind { activityRaw.flatMap(ActivityKind.init(rawValue:)) ?? .defaultKind }
     public var activitySource: ActivitySource? { activitySourceRaw.flatMap(ActivitySource.init(rawValue:)) }
 

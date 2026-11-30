@@ -86,7 +86,7 @@ public enum DayWriter {
     /// Plain fallback when no model is available.
     public static func template(_ facts: DayFacts) -> DayWriting {
         let place = facts.places.first
-        let title = [facts.activity == .travel ? nil : facts.activity.title, place].compactMap { $0 }.joined(separator: " at ")
+        let title = [[.travel, .home].contains(facts.activity) ? nil : facts.activity.title, place].compactMap { $0 }.joined(separator: " at ")
         var sentences: [String] = []
         if let place {
             let others = facts.places.dropFirst().prefix(3)
@@ -95,6 +95,7 @@ public enum DayWriter {
         if let w = facts.weather { sentences.append("Weather: \(w).") }
         if let n = facts.night { sentences.append("\(n).") }
         let prompts: [String] = switch facts.activity {
+        case .home: ["What was the best part of today?", "What's on your mind?"]
         case .fishing: ["What worked today, and what didn't?", "Which fish will you remember?"]
         case .skiing: ["What was the best run of the day?", "How was the snow?"]
         case .hiking: ["What was the hardest part of the trail?", "What did you see from the top?"]

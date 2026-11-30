@@ -19,6 +19,21 @@ public actor PhotoScanner {
         return status == .authorized || status == .limited
     }
 
+    /// Where each photo in `interval` was taken (nil for none), without loading any images.
+    public static func locations(in interval: DateInterval) -> [Coordinate?] {
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
+                || PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited else { return [] }
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@ AND mediaType == %d",
+                                        interval.start as NSDate, interval.end as NSDate, PHAssetMediaType.image.rawValue)
+        options.fetchLimit = 400
+        var out: [Coordinate?] = []
+        PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+            out.append(asset.location.map { Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) })
+        }
+        return out
+    }
+
     /// Candidates taken during `interval`, oldest first, with Vision scores and labels.
     public func candidates(in interval: DateInterval, limit: Int = 400) async -> [PhotoCandidate] {
         let options = PHFetchOptions()

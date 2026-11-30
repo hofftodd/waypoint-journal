@@ -61,7 +61,7 @@ final class AppModel {
         let builder = DraftBuilder(container: container, enrichment: enrichment)
         for offset in [-1, 0] {
             let date = Calendar.current.date(byAdding: .day, value: offset, to: .now)!
-            if let day = DayStore.automaticDay(for: date, in: container.mainContext) { await builder.build(day) }
+            if let day = await DayGate.day(for: date, full: true, in: container.mainContext) { await builder.build(day) }
         }
     }
 

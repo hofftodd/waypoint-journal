@@ -23,6 +23,12 @@ public enum ActivityCatalog {
 
     static func specific(_ kind: ActivityKind) -> [FieldSpec] {
         switch kind {
+        case .home:
+            return [
+                FieldSpec("home.highlight", "Highlight", .text, section: "Day"),
+                FieldSpec("home.places", "Out and about", .longText, source: .placesVisited, section: "Day"),
+                FieldSpec("home.distance", "Distance walked", .number(.distance), source: .trackDistance, section: "Day"),
+            ]
         case .fishing:
             return [
                 FieldSpec("fishing.water", "River or lake", .text, source: .waterBody, section: "Water"),

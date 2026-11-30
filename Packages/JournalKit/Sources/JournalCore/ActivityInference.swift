@@ -93,8 +93,14 @@ public enum ActivityInference {
             for (kind, keys) in words where keys.contains(where: text.contains) { add(kind, 1, "you wrote about it") }
         }
 
-        // Travel is always a candidate, as the default.
-        add(.travel, 0.5, "default")
+        // Near home or away: the fallback when nothing else stands out. Home is the default.
+        if let away = s.furthestFromHomeMetres, away >= DayWorthiness.awayMetres {
+            add(.travel, 1, String(format: "%.0f km from home", away / 1000))
+        } else if let away = s.furthestFromHomeMetres {
+            add(.home, 1, away < 1000 ? "stayed home" : "stayed near home")
+        } else {
+            add(.home, 0.5, "default")
+        }
 
         let total = score.values.reduce(0, +)
         return score

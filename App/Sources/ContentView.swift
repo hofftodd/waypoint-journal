@@ -25,7 +25,7 @@ struct ContentView: View {
     /// Activities with days to make a log of (travel days aren't a log).
     private var logKinds: [ActivityKind] {
         let used = Set(allDays.map(\.activity))
-        return ActivityKind.allCases.filter { $0 != .travel && used.contains($0) }
+        return ActivityKind.allCases.filter { $0 != .travel && $0 != .home && used.contains($0) }
     }
 
     /// Days whose title, writing, places or activity contain every word searched for.

@@ -7,8 +7,8 @@ struct ActivityInferenceTests {
     let july = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 7, day: 10))!
     let december = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 22))!
 
-    @Test func quietDayIsTravel() {
-        #expect(ActivityInference.guesses(DaySignals(date: december, coordinate: here)).first?.kind == .travel)
+    @Test func quietDayIsHome() {
+        #expect(ActivityInference.guesses(DaySignals(date: december, coordinate: here)).first?.kind == .home)
     }
 
     @Test func skiAreaAndLapsAreSkiing() {
@@ -44,7 +44,7 @@ struct ActivityInferenceTests {
             WorkoutSignal(kind: .hiking, name: "Hiking", start: start, end: start.addingTimeInterval(10 * 60)),
             WorkoutSignal(kind: nil, name: "Yoga", start: start, end: start.addingTimeInterval(3600)),
         ])
-        #expect(ActivityInference.guesses(s).first?.kind == .travel)
+        #expect(ActivityInference.guesses(s).first?.kind == .home)
     }
 
     @Test func workoutTotalsAddUpOneActivity() {

@@ -34,13 +34,17 @@ public struct DaySignals: Codable, Hashable, Sendable {
     public var userText: String?
     /// Workouts from Apple Health that overlap the day.
     public var workouts: [WorkoutSignal]
+    /// How far the day went from home (`HomeEstimate`), when home is known.
+    public var furthestFromHomeMetres: Double?
 
     public init(date: Date, coordinate: Coordinate? = nil, visits: [VisitSignal] = [], track: TrackSummary? = nil,
                 motion: [MotionKind: Double] = [:], photoLabels: [String: Double] = [:],
-                nearestGaugeMetres: Double? = nil, userText: String? = nil, workouts: [WorkoutSignal] = []) {
+                nearestGaugeMetres: Double? = nil, userText: String? = nil, workouts: [WorkoutSignal] = [],
+                furthestFromHomeMetres: Double? = nil) {
         self.date = date; self.coordinate = coordinate; self.visits = visits; self.track = track
         self.motion = motion; self.photoLabels = photoLabels; self.nearestGaugeMetres = nearestGaugeMetres
         self.userText = userText; self.workouts = workouts
+        self.furthestFromHomeMetres = furthestFromHomeMetres
     }
 
     /// Month 1–12 in the day's hemisphere sense: winter is Dec–Feb north, Jun–Aug south.

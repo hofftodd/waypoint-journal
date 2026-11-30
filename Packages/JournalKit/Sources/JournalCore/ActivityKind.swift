@@ -1,15 +1,16 @@
 import Foundation
 
 public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case fishing, skiing, hiking, biking, rafting, camping, roadTrip, travel
+    case home, fishing, skiing, hiking, biking, rafting, camping, roadTrip, travel
 
     public var id: String { rawValue }
 
     /// What a day is until the AI or the user picks something more specific.
-    public static let defaultKind: ActivityKind = .travel
+    public static let defaultKind: ActivityKind = .home
 
     public var title: String {
         switch self {
+        case .home: "Home"
         case .fishing: "Fishing"
         case .skiing: "Skiing"
         case .hiking: "Hiking"
@@ -24,6 +25,7 @@ public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable 
     /// SF Symbol name.
     public var symbol: String {
         switch self {
+        case .home: "house"
         case .fishing: "fish"
         case .skiing: "figure.skiing.downhill"
         case .hiking: "figure.hiking"

@@ -18,7 +18,8 @@ public enum ActivityChooser {
 
     static let instructions = """
     You choose the main activity of a day in a travel journal from evidence about the day. \
-    Choose "travel" when nothing points clearly to another activity. Base the reason only on \
+    Choose "home" for an ordinary day near home and "travel" for a day away from home, when \
+    nothing points clearly to another activity. Base the reason only on \
     the evidence given.
     """
 
@@ -46,6 +47,9 @@ public enum ActivityChooser {
             lines.append("Apple Health workouts (recorded by the user): " + signals.workouts.map {
                 "\($0.name) \(Int($0.durationSeconds / 60)) min" + ($0.distanceMetres.map { String(format: ", %.1f km", $0 / 1000) } ?? "")
             }.joined(separator: "; "))
+        }
+        if let away = signals.furthestFromHomeMetres {
+            lines.append(away < DayWorthiness.awayMetres ? "Stayed near home" : "Furthest from home: \(Int(away / 1000)) km")
         }
         if let g = signals.nearestGaugeMetres { lines.append("Nearest river gauge: \(Int(g)) m") }
         lines.append("Rule scores: " + guesses.prefix(4).map { "\($0.kind.rawValue) \(String(format: "%.2f", $0.confidence)) (\($0.reasons.joined(separator: ", ")))" }.joined(separator: "; "))

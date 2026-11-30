@@ -12,7 +12,7 @@ public final class Trip {
     public var startDate: Date?
     public var endDate: Date?
     /// What the trip mostly is (a bike trip, a backpacking trip); nil for a general trip.
-    /// New days inside it start with this activity instead of `.travel`.
+    /// New days inside it start with this activity instead of `.home`.
     public var activityRaw: String?
     /// Old rich text and the Markdown entry, as in `JournalDay` (`entryMarkdown`).
     public var entryData: Data?

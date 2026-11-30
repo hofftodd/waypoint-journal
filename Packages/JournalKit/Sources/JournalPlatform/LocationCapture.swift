@@ -72,20 +72,24 @@ public final class PlaceCapture: NSObject, CLLocationManagerDelegate {
 
     #if os(iOS)
     private func save(_ v: VisitFix) {
+        // Every stop goes in the device log; it only becomes part of a day that's worth one.
+        DayGate.logStop(v.coordinate, arrival: v.arrival, departure: v.departure)
         let context = container.mainContext
-        guard let day = DayStore.automaticDay(for: v.arrival ?? v.departure ?? .now, in: context) else { return }
-        // A visit is reported on arrival (departure unknown) and again on departure: update in place.
-        let existing = (day.visits ?? []).first {
-            $0.coordinate.distance(to: v.coordinate) < 100 && $0.arrival == v.arrival
+        Task { @MainActor in
+            guard let day = await DayGate.day(for: v.arrival ?? v.departure ?? .now, full: false, in: context) else { return }
+            // A visit is reported on arrival (departure unknown) and again on departure: update in place.
+            let existing = (day.visits ?? []).first {
+                $0.coordinate.distance(to: v.coordinate) < 100 && $0.arrival == v.arrival
+            }
+            let visit = existing ?? PlaceVisit(coordinate: v.coordinate, arrival: v.arrival, departure: v.departure)
+            visit.departure = v.departure
+            if existing == nil {
+                context.insert(visit)
+                visit.day = day
+            }
+            if day.coordinate == nil { day.coordinate = v.coordinate }
+            try? context.save()
         }
-        let visit = existing ?? PlaceVisit(coordinate: v.coordinate, arrival: v.arrival, departure: v.departure)
-        visit.departure = v.departure
-        if existing == nil {
-            context.insert(visit)
-            visit.day = day
-        }
-        if day.coordinate == nil { day.coordinate = v.coordinate }
-        try? context.save()
     }
     #endif
 }
@@ -203,16 +207,15 @@ public enum DayStore {
         return findOrCreate(date, in: context)
     }
 
-    /// For capture and the daily drafts: nil when the user deleted this date's day.
-    public static func automaticDay(for date: Date, in context: ModelContext) -> JournalDay? {
-        DismissedDays.contains(date) ? nil : findOrCreate(date, in: context)
+    /// The day for `date` if there is one; never creates it. `DayGate` decides that.
+    public static func existingDay(for date: Date, in context: ModelContext) -> JournalDay? {
+        let start = Calendar.current.startOfDay(for: date)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
+        return try? context.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= start && $0.date < end })).first
     }
 
     private static func findOrCreate(_ date: Date, in context: ModelContext) -> JournalDay {
-        let start = Calendar.current.startOfDay(for: date)
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
-        let descriptor = FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= start && $0.date < end })
-        if let existing = try? context.fetch(descriptor).first { return existing }
+        if let existing = existingDay(for: date, in: context) { return existing }
         let day = JournalDay(date: date)
         context.insert(day)
         let roots = (try? context.fetch(FetchDescriptor<Trip>(predicate: #Predicate { $0.parent == nil }))) ?? []

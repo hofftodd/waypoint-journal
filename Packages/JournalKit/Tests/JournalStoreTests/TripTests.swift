@@ -33,7 +33,7 @@ struct TripTests {
         #expect(ride.activity == .biking)
         #expect(ride.activitySource == .rules)
         #expect(loose.trip?.id == nz.id)
-        #expect(loose.activity == .travel)
+        #expect(loose.activity == .home)
         #expect(outside.trip == nil)
     }
 
