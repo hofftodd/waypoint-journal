@@ -130,7 +130,7 @@ struct ReadingTripBody: View {
                             .font(depth == 0 ? .title.weight(.semibold) : .title2.weight(.semibold))
                             .fontDesign(.serif)
                         if let span = sub.span {
-                            Text("\(span.start.formatted(date: .long, time: .omitted)) – \(span.end.formatted(date: .long, time: .omitted)) · \(sub.allDays.count) days")
+                            Text("\(span.start.formatted(date: .long, time: .omitted)) – \(span.end.formatted(date: .long, time: .omitted)) · \(sub.plannedDayCount ?? sub.allDays.count) days")
                                 .foregroundStyle(.secondary)
                         }
                     }

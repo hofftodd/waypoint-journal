@@ -51,7 +51,7 @@ struct TripView: View {
                     Button { select(row.id) } label: {
                         switch row {
                         case .trip(let sub):
-                            Label("\(sub.name) · \(sub.allDays.count) days", systemImage: sub.activity?.symbol ?? "suitcase")
+                            Label("\(sub.name) · \(sub.spanDescription)", systemImage: sub.activity?.symbol ?? "suitcase")
                         case .day(let day):
                             Label(day.title.isEmpty ? day.date.formatted(date: .abbreviated, time: .omitted) : day.title,
                                   systemImage: day.activity.symbol)

@@ -158,3 +158,28 @@ public extension Trip {
         return date
     }
 }
+
+public extension Trip {
+    /// Days the trip spans by its dates, both ends included (3–8 Dec is 6); nil without dates.
+    var plannedDayCount: Int? {
+        guard let startDate, let endDate else { return nil }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: startDate),
+                                           to: calendar.startOfDay(for: endDate)).day ?? 0
+        return max(days, 0) + 1
+    }
+
+    /// "3–8 Dec · 6 days · 2 written": dates and length from the plan, then the entries so far.
+    var spanDescription: String {
+        var parts: [String] = []
+        if let startDate, let endDate {
+            parts.append((startDate..<max(endDate, startDate.addingTimeInterval(1)))
+                .formatted(.interval.day().month(.abbreviated)))
+        }
+        let planned = plannedDayCount ?? allDays.count
+        parts.append(planned == 1 ? "1 day" : "\(planned) days")
+        let written = allDays.count
+        if written > 0, written != planned { parts.append("\(written) written") }
+        return parts.joined(separator: " · ")
+    }
+}

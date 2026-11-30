@@ -65,6 +65,16 @@ struct TripTests {
         #expect(Trip(name: "No dates").nextOpenDate == nil)
     }
 
+    @Test func lengthComesFromTheDatesNotTheEntries() {
+        #expect(bike.plannedDayCount == 3)
+        #expect(fishing.plannedDayCount == 1)
+        #expect(bike.spanDescription.hasSuffix("3 days"))
+        let ride = JournalDay(date: Self.day(19))
+        context.insert(ride); ride.trip = bike
+        #expect(bike.spanDescription.hasSuffix("3 days · 1 written"))
+        #expect(Trip(name: "Someday").plannedDayCount == nil)
+    }
+
     @Test func allDaysGathersTheTreeInOrder() {
         let days = [27, 16, 19, 24].map { JournalDay(date: Self.day($0)) }
         for d in days { context.insert(d); d.fileIntoTrip(from: [nz]) }
