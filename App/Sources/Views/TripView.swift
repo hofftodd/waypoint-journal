@@ -1,0 +1,73 @@
+import SwiftUI
+import SwiftData
+import JournalCore
+import JournalStore
+
+/// A trip: its name, dates, activity and writing, then its sub-trips and days.
+struct TripView: View {
+    @Bindable var trip: Trip
+    let select: (SidebarItem) -> Void
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Trip name", text: $trip.name).font(.title2.weight(.semibold))
+                if !trip.path.dropLast().isEmpty {
+                    Text("Part of " + trip.path.dropLast().map(\.name).joined(separator: " › "))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                DatePicker("Starts", selection: Binding { trip.startDate ?? .now } set: { trip.startDate = $0 }, displayedComponents: .date)
+                DatePicker("Ends", selection: Binding { trip.endDate ?? trip.startDate ?? .now } set: { trip.endDate = $0 }, displayedComponents: .date)
+                Picker("Kind of trip", selection: Binding { trip.activity } set: { trip.activity = $0 }) {
+                    Text("General").tag(ActivityKind?.none)
+                    ForEach(ActivityKind.allCases) { Label($0.title, systemImage: $0.symbol).tag(ActivityKind?.some($0)) }
+                }
+            }
+            Section("About this trip") {
+                TextField("Write about the trip as a whole", text: Binding {
+                    trip.entryPlainText
+                } set: {
+                    trip.entry = AttributedString($0)
+                }, axis: .vertical)
+                .lineLimit(3...12)
+                .fontDesign(.serif)
+                if !trip.summary.isEmpty {
+                    Text(trip.summary).font(.callout).italic().foregroundStyle(.secondary)
+                }
+            }
+            Section("Inside") {
+                ForEach(SidebarRow.children(of: trip)) { row in
+                    Button { select(row.id) } label: {
+                        switch row {
+                        case .trip(let sub):
+                            Label("\(sub.name) · \(sub.allDays.count) days", systemImage: sub.activity?.symbol ?? "suitcase")
+                        case .day(let day):
+                            Label(day.title.isEmpty ? day.date.formatted(date: .abbreviated, time: .omitted) : day.title,
+                                  systemImage: day.activity.symbol)
+                        }
+                    }
+                }
+                Button("Add sub-trip", systemImage: "plus.rectangle.on.folder") {
+                    let sub = Trip(name: "New sub-trip", startDate: trip.startDate, endDate: trip.startDate, parent: trip)
+                    context.insert(sub)
+                    select(.trip(sub.id))
+                }
+                Button("Add day", systemImage: "calendar.badge.plus") {
+                    let day = JournalDay(date: trip.startDate ?? .now)
+                    context.insert(day)
+                    day.trip = trip
+                    if let kind = trip.path.reversed().compactMap(\.activity).first {
+                        day.suggestActivity(kind, source: .rules, reason: "Part of \(trip.name)")
+                    }
+                    select(.day(day.id))
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(trip.name)
+        .toolbar {
+            NavigationLink { ReadingView(scope: .trip(trip)) } label: { Label("Read", systemImage: "book") }
+        }
+    }
+}

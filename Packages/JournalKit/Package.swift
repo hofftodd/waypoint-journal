@@ -14,6 +14,7 @@ let appleProducts: [Product] = [
 let appleTargets: [Target] = [
     .target(name: "JournalStore", dependencies: ["JournalCore"]),
     .target(name: "JournalPlatform", dependencies: ["JournalCore", "JournalStore"]),
+    .testTarget(name: "JournalStoreTests", dependencies: ["JournalStore", "JournalCore"]),
 ]
 #endif
 

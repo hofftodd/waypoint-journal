@@ -192,10 +192,31 @@ sends photos or the user's writing. A setting turns discovery off or to "ask fir
 - Place names: `CLGeocoder`/MapKit needs the network; until it runs, show coordinates
   formatted by `JournalCore`.
 
+## Organisation: days, trips and sub-trips
+
+An entry is either a single day or a trip. A `Trip` holds days and sub-trips, nested to
+any depth: "New Zealand 2026" → "Otago bike trip" (3 days), "Routeburn backpacking"
+(3 days), "Mataura fishing" (1 day), plus loose days directly in New Zealand.
+- Each day belongs to at most one trip: the innermost. `Trip.allDays` gathers a whole
+  tree; days don't belong to their parents directly.
+- A trip may set an `activity` (biking for a bike trip, hiking for backpacking). New days
+  inside it start with that activity (`source .rules`, "Part of <trip>") until the AI or
+  the user chooses; the nearest ancestor with an activity wins.
+- Trips have dates; a new day is filed into the deepest dated trip covering it
+  (`JournalDay.fileIntoTrip`). Days can be moved by hand; trips can be moved under another
+  trip (never under themselves or a descendant).
+- Trips carry their own writing (`entry`, rich text) and a model `summary`, like days.
+- Sidebar: a tree, with top-level trips and loose days interleaved newest first, sub-trips
+  and days inside each trip in date order. Reading mode for a trip prints the tree: the
+  trip's title page and entry, then its days and sub-trips in date order, each sub-trip
+  with its own heading, entry and days, then its totals (distance, nights, fish).
+- Discovery and multi-day recording treat a sub-trip with an activity as one outing: the
+  track and pins of a 3-day bike trip show on the sub-trip's map.
+
 ## Storage (`JournalStore`, SwiftData)
 
 Two `ModelConfiguration`s:
-- **Synced** (CloudKit private database): `Trip`, `JournalDay`, `PlaceVisit`, `JournalPhoto`.
+- **Synced** (CloudKit private database): `Trip` (self-referencing `parent` / `children`), `JournalDay`, `PlaceVisit`, `JournalPhoto`.
 - **Device only** (`cloudKitDatabase: .none`): `LocationSample`, `EnrichmentTask`. Raw
   tracks never sync; a day keeps only its summarised `TrackSummary` (Codable on `JournalDay`).
 

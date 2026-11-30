@@ -12,7 +12,7 @@ enum ReadingScope {
     var days: [JournalDay] {
         switch self {
         case .day(let day): [day]
-        case .trip(let trip): trip.sortedDays.reversed()
+        case .trip(let trip): trip.allDays
         case .log(let kind, let days): days.filter { $0.activity == kind }.sorted { $0.date > $1.date }
         }
     }
@@ -35,9 +35,13 @@ struct ReadingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 48) {
                 ReadingTitleBlock(scope: scope)
-                ForEach(scope.days) { day in
-                    ReadingDayView(day: day)
-                    Divider()
+                if case .trip(let trip) = scope {
+                    ReadingTripBody(trip: trip, depth: 0)
+                } else {
+                    ForEach(scope.days) { day in
+                        ReadingDayView(day: day)
+                        Divider()
+                    }
                 }
             }
             .frame(maxWidth: 680, alignment: .leading)
@@ -72,6 +76,38 @@ struct ReadingTitleBlock: View {
             }
             if case .log(.fishing, _) = scope {
                 FishingTotals(days: scope.days)
+            }
+        }
+    }
+}
+
+/// A trip's writing, then its days and sub-trips in date order, sub-trips with headings.
+struct ReadingTripBody: View {
+    let trip: Trip
+    let depth: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 40) {
+            if !trip.entryPlainText.isEmpty {
+                Text(trip.entry).font(.body).fontDesign(.serif).lineSpacing(6)
+            }
+            ForEach(SidebarRow.children(of: trip)) { row in
+                switch row {
+                case .day(let day):
+                    ReadingDayView(day: day)
+                    Divider()
+                case .trip(let sub):
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(sub.name, systemImage: sub.activity?.symbol ?? "suitcase")
+                            .font(depth == 0 ? .title.weight(.semibold) : .title2.weight(.semibold))
+                            .fontDesign(.serif)
+                        if let span = sub.span {
+                            Text("\(span.start.formatted(date: .long, time: .omitted)) – \(span.end.formatted(date: .long, time: .omitted)) · \(sub.allDays.count) days")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    ReadingTripBody(trip: sub, depth: depth + 1)
+                }
             }
         }
     }

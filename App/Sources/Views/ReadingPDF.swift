@@ -42,9 +42,26 @@ enum ReadingPDF {
         }
 
         draw(ReadingTitleBlock(scope: scope))
-        for day in scope.days {
-            draw(ReadingDayView(day: day))
+        if case .trip(let trip) = scope {
+            drawTrip(trip, depth: 0)
+        } else {
+            for day in scope.days { draw(ReadingDayView(day: day)) }
         }
+        func drawTrip(_ trip: Trip, depth: Int) {
+            if !trip.entryPlainText.isEmpty {
+                draw(Text(trip.entry).font(.body).fontDesign(.serif).lineSpacing(6))
+            }
+            for row in SidebarRow.children(of: trip) {
+                switch row {
+                case .day(let day): draw(ReadingDayView(day: day))
+                case .trip(let sub):
+                    draw(Label(sub.name, systemImage: sub.activity?.symbol ?? "suitcase")
+                        .font(.title.weight(.semibold)).fontDesign(.serif))
+                    drawTrip(sub, depth: depth + 1)
+                }
+            }
+        }
+
         context.closePDF()
         return url
     }
