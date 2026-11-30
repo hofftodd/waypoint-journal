@@ -364,6 +364,14 @@ The collected facts serve the user's own writing; they never replace it.
   office aside) within 100 m, otherwise `.campsite`.
   Pins go into the day's `.waypoints` fields and on the day and trip maps.
 - Trip view shows the whole trip's track and pins across days.
+- **Battery**: background capture uses visits + significant-change only (cell/Wi-Fi based;
+  note these mostly stop without cell signal, so wilderness trips need a multi-day
+  recording). Recordings set `pausesLocationUpdatesAutomatically` with the matching
+  `activityType` so iOS idles the GPS while stationary (overnight in camp). Guard: stop a
+  recording at 20 % battery (setting), switch to the multi-day low-power settings in Low
+  Power Mode, stop a single-day recording after 14 h. Each recording shows battery used
+  (`UIDevice.batteryLevel` at start vs now). Settings → Location: Off / Places only
+  (default) / Places + activity recording.
 - 8 pm local, a notification: "Today's journal is ready to review". The draft is built
   then, and again on open if new data arrived.
 - Mac and iPad: no tracking; they read synced days and can run photo suggestions against
