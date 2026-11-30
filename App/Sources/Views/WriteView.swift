@@ -64,7 +64,7 @@ struct WriteView: View {
             }
             Button("Done") { save(); dismiss() }
                 .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.return, modifiers: .command)   // plain Return must stay a new line
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
