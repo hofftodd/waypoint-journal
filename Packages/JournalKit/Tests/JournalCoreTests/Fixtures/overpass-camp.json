@@ -1,0 +1,166 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-11-30T00:44:03Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 1061035343,
+  "lat": -45.0659200,
+  "lon": 168.4884196,
+  "tags": {
+    "ele": "1182",
+    "name": "Jessie Peak",
+    "natural": "peak",
+    "ref:linz:place_id": "23788",
+    "ref:linz:topo50_id": "2352322",
+    "source": "LINZ_NZ_Topo50_Gridless_Maps",
+    "wikidata": "Q31653582"
+  }
+},
+{
+  "type": "node",
+  "id": 4950212645,
+  "lat": -45.0388073,
+  "lon": 168.5685151,
+  "tags": {
+    "ele": "1086",
+    "name": "Wedge Peak",
+    "natural": "peak",
+    "ref:linz:place_id": "47609",
+    "ref:linz:topo50_id": "2352877",
+    "source": "LINZ_NZ_Topo50_Gridless_Maps",
+    "wikidata": "Q31654197"
+  }
+},
+{
+  "type": "node",
+  "id": 10651230571,
+  "lat": -45.0493840,
+  "lon": 168.5590270,
+  "tags": {
+    "ele": "941",
+    "name": "Home Hill",
+    "natural": "peak",
+    "ref:linz:place_id": "22952",
+    "ref:linz:topo50_id": "2352873",
+    "wikidata": "Q31654213"
+  }
+},
+{
+  "type": "node",
+  "id": 10677170541,
+  "lat": -45.0627220,
+  "lon": 168.5723060,
+  "tags": {
+    "name": "Kirks Terrace",
+    "place": "locality",
+    "ref:linz:place_id": "25155",
+    "wikidata": "Q32237537"
+  }
+},
+{
+  "type": "node",
+  "id": 10677170542,
+  "lat": -45.0676469,
+  "lon": 168.5179040,
+  "tags": {
+    "name": "Cove Flat",
+    "place": "locality",
+    "ref:linz:place_id": "19005",
+    "wikidata": "Q32168032"
+  }
+},
+{
+  "type": "way",
+  "id": 274971974,
+  "center": {
+    "lat": -45.0671088,
+    "lon": 168.5448032
+  },
+  "tags": {
+    "capacity:caravans": "0",
+    "capacity:tents": "100",
+    "caravans": "yes",
+    "description": "Camp on a river delta at the outlet of Twelve-Mile Creek near the shores of Lake Wakatipu. Go boating, swimming and fishing or enjoy the walking and mountain biking tracks. Regenerating forest surrounds the campsite.",
+    "dog": "leashed",
+    "drinking_water": "untreated",
+    "fee": "yes",
+    "name": "Twelve Mile Delta Campsite",
+    "operator": "Department of Conservation",
+    "operator:wikidata": "Q1191417",
+    "operator:wikipedia": "en:Department of Conservation (New Zealand)",
+    "power_supply": "no",
+    "ref:doc": "100031419",
+    "reservation": "no",
+    "sanitary_dump_station": "no",
+    "shower": "no",
+    "tents": "yes",
+    "toilets": "yes",
+    "toilets:disposal": "pitlatrine",
+    "tourism": "camp_site",
+    "water": "yes",
+    "website": "https://doc.govt.nz/link/171fc7854c6a4620842508d18d4aa2de",
+    "wheelchair": "limited"
+  }
+},
+{
+  "type": "way",
+  "id": 491843978,
+  "center": {
+    "lat": -45.0552711,
+    "lon": 168.5303008
+  },
+  "tags": {
+    "bridge": "yes",
+    "bridge:structure": "beam",
+    "highway": "path",
+    "layer": "1",
+    "name": "Mt Crichton Loop Track",
+    "sac_scale": "hiking",
+    "source": "survey",
+    "source:geometry": "gps",
+    "surface": "unpaved",
+    "trail_visibility": "good",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "way",
+  "id": 491843984,
+  "center": {
+    "lat": -45.0474550,
+    "lon": 168.5314704
+  },
+  "tags": {
+    "bridge": "yes",
+    "highway": "path",
+    "layer": "1",
+    "name": "Mt Crichton Loop Track",
+    "sac_scale": "hiking",
+    "source": "survey",
+    "source:geometry": "gps",
+    "surface": "unpaved",
+    "trail_visibility": "good"
+  }
+},
+{
+  "type": "way",
+  "id": 1117318520,
+  "center": {
+    "lat": -45.0681960,
+    "lon": 168.5406621
+  },
+  "tags": {
+    "name": "Twelve Mile Creek",
+    "source": "Bing 2010",
+    "waterway": "stream"
+  }
+}
+
+  ]
+}

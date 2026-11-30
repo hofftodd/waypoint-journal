@@ -43,20 +43,22 @@ public enum DaySignalsBuilder {
         #if os(iOS)
         guard CMMotionActivityManager.isActivityAvailable() else { return [:] }
         let manager = CMMotionActivityManager()
-        let activities: [CMMotionActivity] = await withCheckedContinuation { continuation in
+        let cap = min(interval.end, .now)
+        // Total up inside the callback so only Sendable values cross the continuation.
+        return await withCheckedContinuation { continuation in
             manager.queryActivityStarting(from: interval.start, to: interval.end, to: .main) { list, _ in
-                continuation.resume(returning: list ?? [])
+                let activities = list ?? []
+                var totals: [MotionKind: Double] = [:]
+                for (i, a) in activities.enumerated() where a.confidence != .low {
+                    let end = i + 1 < activities.count ? activities[i + 1].startDate : cap
+                    let seconds = max(0, min(end.timeIntervalSince(a.startDate), 3 * 3600))
+                    let kind: MotionKind = a.cycling ? .cycling : a.automotive ? .automotive : a.running ? .running
+                        : a.walking ? .walking : a.stationary ? .stationary : .unknown
+                    totals[kind, default: 0] += seconds
+                }
+                continuation.resume(returning: totals)
             }
         }
-        var totals: [MotionKind: Double] = [:]
-        for (a, next) in zip(activities, activities.dropFirst() + [nil]) where a.confidence != .low {
-            let end = next?.startDate ?? min(interval.end, .now)
-            let seconds = max(0, min(end.timeIntervalSince(a.startDate), 3 * 3600))
-            let kind: MotionKind = a.cycling ? .cycling : a.automotive ? .automotive : a.running ? .running
-                : a.walking ? .walking : a.stationary ? .stationary : .unknown
-            totals[kind, default: 0] += seconds
-        }
-        return totals
         #else
         return [:]
         #endif
