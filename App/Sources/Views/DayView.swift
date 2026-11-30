@@ -14,6 +14,7 @@ struct DayView: View {
             activitySection(day.activity)
             ActivityFormView(specs: ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs,
                              values: Binding { day.fields } set: { day.fields = $0 })
+            NightSection(day: day)
             ConditionsSection(conditions: day.conditions)
             DiscoveredFactsSection(facts: Binding { day.discoveredFacts } set: { day.discoveredFacts = $0 })
             entrySection

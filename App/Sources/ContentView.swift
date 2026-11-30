@@ -26,6 +26,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
+                NeedsYouView { selection = $0 }
                 ForEach(topLevel) { row in
                     SidebarRowView(row: row)
                 }
