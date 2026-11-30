@@ -38,19 +38,22 @@ struct ActivityFormView: View {
         switch spec.kind {
         case .text:
             LabeledContent {
-                TextField(spec.placeholder ?? spec.label, text: textBinding(spec.id))
+                TextField(spec.label, text: textBinding(spec.id), prompt: Text(spec.placeholder ?? ""))
+                    .labelsHidden()
                     .multilineTextAlignment(.trailing)
             } label: { label(spec, auto: auto) }
         case .longText:
             VStack(alignment: .leading, spacing: 4) {
                 label(spec, auto: auto)
-                TextField(spec.placeholder ?? "", text: textBinding(spec.id), axis: .vertical)
+                TextField(spec.label, text: textBinding(spec.id), prompt: Text(spec.placeholder ?? ""), axis: .vertical)
+                    .labelsHidden()
                     .lineLimit(2...8)
             }
         case .number(let unit):
             LabeledContent {
                 HStack(spacing: 4) {
-                    TextField("—", value: numberBinding(spec.id, unit), format: .number.precision(.fractionLength(0...1)))
+                    TextField(spec.label, value: numberBinding(spec.id, unit), format: .number.precision(.fractionLength(0...1)), prompt: Text("—"))
+                        .labelsHidden()
                         .multilineTextAlignment(.trailing)
                         #if os(iOS)
                         .keyboardType(.decimalPad)
@@ -61,7 +64,8 @@ struct ActivityFormView: View {
             } label: { label(spec, auto: auto) }
         case .integer:
             LabeledContent {
-                TextField("—", value: integerBinding(spec.id), format: .number)
+                TextField(spec.label, value: integerBinding(spec.id), format: .number, prompt: Text("—"))
+                    .labelsHidden()
                     .multilineTextAlignment(.trailing)
                     #if os(iOS)
                     .keyboardType(.numberPad)
@@ -161,11 +165,12 @@ private struct PeopleField: View {
 
     var body: some View {
         LabeledContent(label) {
-            TextField("Names", text: Binding {
+            TextField(label, text: Binding {
                 people.joined(separator: ", ")
             } set: {
                 people = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            })
+            }, prompt: Text("Names, separated by commas"))
+            .labelsHidden()
             .multilineTextAlignment(.trailing)
         }
     }

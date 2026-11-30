@@ -91,9 +91,10 @@ struct ContentView: View {
             }
         }
         #if DEBUG
-        // `-openWrite`: select the newest day and open its writer, for screenshots.
+        // `-selectNewest` selects the newest day; `-openWrite` also opens its writer. For screenshots.
         .task {
-            if ProcessInfo.processInfo.arguments.contains("-openWrite") {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-openWrite") || args.contains("-selectNewest") {
                 if allDays.isEmpty { addToday() } else { selection = .day(allDays[0].id) }
             }
         }
