@@ -147,9 +147,22 @@ struct LocationPicker: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("Name", text: $name, prompt: Text("Name, e.g. Benham Falls trailhead"))
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
+            // Only once there is a pin to name; a boxed field on its own read as a second search.
+            if pin != nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "mappin").foregroundStyle(.orange).accessibilityHidden(true)
+                        Text("Name").foregroundStyle(.secondary)
+                        TextField("Name", text: $name, prompt: Text("e.g. Benham Falls trailhead"))
+                            .labelsHidden()
+                            .textFieldStyle(.plain)
+                            .submitLabel(.done)
+                    }
+                    Text("What to call this place in the journal.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Divider()
+            }
             HStack {
                 Button { Task { await useCurrentLocation() } } label: {
                     Label("Use my current location", systemImage: "location.fill")
