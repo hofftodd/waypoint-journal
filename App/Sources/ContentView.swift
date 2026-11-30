@@ -114,14 +114,27 @@ private struct SidebarRowView: View {
     }
 }
 
+private struct RowThumb: View {
+    let photo: JournalPhoto?
+    var body: some View {
+        if let image = photo?.thumbnail.flatMap(PlatformImage.init(data:)) {
+            Image(platformImage: image).resizable().scaledToFill()
+                .frame(width: 36, height: 36).clipShape(.rect(cornerRadius: 6))
+        }
+    }
+}
+
 private struct DayRow: View {
     let day: JournalDay
     var body: some View {
+        HStack {
+        RowThumb(photo: day.featuredPhoto)
         VStack(alignment: .leading, spacing: 2) {
             Text(day.title.isEmpty ? day.date.formatted(.dateTime.weekday(.abbreviated).month().day()) : day.title)
                 .lineLimit(1)
             Label(day.activity.title, systemImage: day.activity.symbol)
                 .font(.caption).foregroundStyle(.secondary)
+        }
         }
     }
 }
@@ -129,6 +142,8 @@ private struct DayRow: View {
 private struct TripRow: View {
     let trip: Trip
     var body: some View {
+        HStack {
+        RowThumb(photo: trip.featuredPhoto)
         VStack(alignment: .leading, spacing: 2) {
             Label(trip.name.isEmpty ? "Untitled trip" : trip.name, systemImage: trip.activity?.symbol ?? "suitcase")
                 .font(.headline).lineLimit(1)
@@ -136,6 +151,7 @@ private struct TripRow: View {
                 Text(span.start.formatted(.dateTime.month().day()) + " – " + span.end.formatted(.dateTime.month().day().year()))
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
         }
     }
 }

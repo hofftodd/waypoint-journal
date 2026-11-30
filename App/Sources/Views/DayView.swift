@@ -10,6 +10,7 @@ struct DayView: View {
     var body: some View {
         Form {
             header
+            DayPhotosSection(day: day)
             activitySection(day.activity)
             ActivityFormView(specs: ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs,
                              values: Binding { day.fields } set: { day.fields = $0 })
@@ -35,6 +36,7 @@ struct DayView: View {
 
     private var header: some View {
         Section {
+            FeaturedHeader(photo: day.featuredPhoto)
             TextField("Title", text: Binding { day.title } set: { day.setTitleByUser($0) })
                 .font(.title2.weight(.semibold))
             Text(day.date.formatted(date: .complete, time: .omitted))

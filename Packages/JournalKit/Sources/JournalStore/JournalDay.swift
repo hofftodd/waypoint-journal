@@ -45,6 +45,8 @@ public final class JournalDay {
     public var updatedAt: Date = Date.now
 
     public var trip: Trip?
+    /// Optional hero image for the day (docs/plan.md, Featured photos).
+    public var featuredPhoto: JournalPhoto?
     @Relationship(deleteRule: .cascade, inverse: \PlaceVisit.day) public var visits: [PlaceVisit]? = []
     @Relationship(deleteRule: .cascade, inverse: \JournalPhoto.day) public var photos: [JournalPhoto]? = []
 

@@ -213,6 +213,26 @@ any depth: "New Zealand 2026" → "Otago bike trip" (3 days), "Routeburn backpac
 - Discovery and multi-day recording treat a sub-trip with an activity as one outing: the
   track and pins of a 3-day bike trip show on the sub-trip's map.
 
+## Featured photos
+
+Days, trips and sub-trips each have an optional `featuredPhoto: JournalPhoto?`. The user
+picks it from the day's photos, from photos in the trip's days, or from the library
+(`PhotosPicker`); it's optional and nothing is picked automatically (the photo suggester
+may *suggest* one, shown as a prompt). It is the header image on the day or trip screen,
+a small square in the sidebar row, and the hero image in reading mode and print. A
+featured photo needs `displayImage` (2000 px JPEG via ImageIO, `JournalPlatform/ImageResizer`)
+so print stays sharp; the 600 px `thumbnail` is for lists. A photo featured by a trip but
+not in any day has `day == nil`.
+
+## Day photos
+
+- The user can add any photos to any day from the library (`PhotosPicker`, multiple),
+  whatever date they were taken; added photos are `accepted`. Suggestions from the photo
+  suggester appear separately until accepted or dismissed.
+- Any day photo can be starred `isImportant`: shown full width in reading mode and print
+  (others in a two-column grid), listed first when choosing a featured photo.
+- Captions are edited inline. Order is by `order`, then `takenAt`.
+
 ## Storage (`JournalStore`, SwiftData)
 
 Two `ModelConfiguration`s:
@@ -231,7 +251,8 @@ activityGuessesData, fieldsData, conditionsData, trackSummaryData, status (draft
 reviewed), activitySourceRaw (ai / rules / user), activityReason, trip, visits, photos, createdAt, updatedAt.
 `JournalPhoto`: localIdentifier, cloudIdentifier (PHCloudIdentifier string, which works
 across devices), thumbnail (`@Attribute(.externalStorage)` JPEG, 600 px long edge), caption,
-score, isCover, order, accepted.
+displayImage (2000 px, external storage), score, order, accepted; relationships
+`featuredForDays` / `featuredForTrips` (inverses of `featuredPhoto`).
 
 ## Intelligence
 

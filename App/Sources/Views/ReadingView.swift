@@ -67,6 +67,11 @@ struct ReadingTitleBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if case .trip(let trip) = scope,
+               let image = trip.featuredPhoto.flatMap({ ($0.displayImage ?? $0.thumbnail).flatMap(PlatformImage.init(data:)) }) {
+                Image(platformImage: image).resizable().scaledToFill()
+                    .frame(maxWidth: .infinity).frame(maxHeight: 420).clipped()
+            }
             Text(scope.title)
                 .font(.largeTitle.weight(.semibold))
                 .fontDesign(.serif)
@@ -98,6 +103,10 @@ struct ReadingTripBody: View {
                     Divider()
                 case .trip(let sub):
                     VStack(alignment: .leading, spacing: 8) {
+                        if let image = sub.featuredPhoto.flatMap({ ($0.displayImage ?? $0.thumbnail).flatMap(PlatformImage.init(data:)) }) {
+                            Image(platformImage: image).resizable().scaledToFill()
+                                .frame(maxWidth: .infinity).frame(maxHeight: 300).clipped()
+                        }
                         Label(sub.name, systemImage: sub.activity?.symbol ?? "suitcase")
                             .font(depth == 0 ? .title.weight(.semibold) : .title2.weight(.semibold))
                             .fontDesign(.serif)
@@ -120,8 +129,7 @@ struct ReadingDayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let cover = day.sortedPhotos.first(where: { $0.accepted && $0.isCover }) ?? day.sortedPhotos.first(where: \.accepted),
-               let image = cover.thumbnail.flatMap(PlatformImage.init(data:)) {
+            if let image = day.featuredPhoto.flatMap({ ($0.displayImage ?? $0.thumbnail).flatMap(PlatformImage.init(data:)) }) {
                 Image(platformImage: image)
                     .resizable().scaledToFill()
                     .frame(maxHeight: 360).clipped()
@@ -149,22 +157,29 @@ struct ReadingDayView: View {
         }
     }
 
+    /// Starred photos full width, the rest two across; the featured photo isn't repeated.
     @ViewBuilder
     private var photoGrid: some View {
-        let photos = day.sortedPhotos.filter { $0.accepted && !$0.isCover }
-        if !photos.isEmpty {
+        let photos = day.sortedPhotos.filter { $0.accepted && $0.id != day.featuredPhoto?.id }
+        ForEach(photos.filter(\.isImportant)) { photo in
+            captioned(photo, height: 320)
+        }
+        let rest = photos.filter { !$0.isImportant }
+        if !rest.isEmpty {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                ForEach(photos) { photo in
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let image = photo.thumbnail.flatMap(PlatformImage.init(data:)) {
-                            Image(platformImage: image).resizable().scaledToFill()
-                                .frame(height: 180).clipped()
-                        }
-                        if !photo.caption.isEmpty {
-                            Text(photo.caption).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                ForEach(rest) { captioned($0, height: 180) }
+            }
+        }
+    }
+
+    private func captioned(_ photo: JournalPhoto, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let image = (height > 200 ? photo.displayImage ?? photo.thumbnail : photo.thumbnail).flatMap(PlatformImage.init(data:)) {
+                Image(platformImage: image).resizable().scaledToFill()
+                    .frame(maxWidth: .infinity).frame(height: height).clipped()
+            }
+            if !photo.caption.isEmpty {
+                Text(photo.caption).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

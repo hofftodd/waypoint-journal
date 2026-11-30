@@ -12,6 +12,7 @@ struct TripView: View {
     var body: some View {
         Form {
             Section {
+                FeaturedHeader(photo: trip.featuredPhoto)
                 TextField("Trip name", text: $trip.name).font(.title2.weight(.semibold))
                 if !trip.path.dropLast().isEmpty {
                     Text("Part of " + trip.path.dropLast().map(\.name).joined(separator: " › "))
@@ -23,6 +24,13 @@ struct TripView: View {
                     Text("General").tag(ActivityKind?.none)
                     ForEach(ActivityKind.allCases) { Label($0.title, systemImage: $0.symbol).tag(ActivityKind?.some($0)) }
                 }
+            }
+            Section("Featured photo") {
+                FeaturedPhotoPicker(
+                    candidates: trip.allDays.flatMap { $0.sortedPhotos.filter(\.accepted) }
+                        .sorted { ($0.isImportant ? 0 : 1) < ($1.isImportant ? 0 : 1) },
+                    current: trip.featuredPhoto
+                ) { trip.featuredPhoto = $0 }
             }
             Section("About this trip") {
                 TextField("Write about the trip as a whole", text: Binding {

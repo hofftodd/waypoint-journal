@@ -24,6 +24,8 @@ public final class Trip {
     public var updatedAt: Date = Date.now
 
     public var parent: Trip?
+    /// Optional hero image for the trip; any photo, from its days or the library.
+    public var featuredPhoto: JournalPhoto?
     @Relationship(deleteRule: .cascade, inverse: \Trip.parent) public var children: [Trip]? = []
     @Relationship(deleteRule: .nullify, inverse: \JournalDay.trip) public var days: [JournalDay]? = []
 
