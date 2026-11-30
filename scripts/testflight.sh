@@ -7,8 +7,14 @@ set -eu
 cd "$(dirname "$0")/.."
 which=${1:-all}
 build=$(git rev-list --count HEAD)          # always increasing; TestFlight needs a new number per upload
-out=build/testflight
+root=$(pwd)
+out="$root/build/testflight/$build"
 mkdir -p "$out"
+# Build from a clean checkout of HEAD so uncommitted work never ships.
+src=$(mktemp -d "${TMPDIR:-/tmp}/waypoint-release.XXXXXX")
+git worktree add --detach -q "$src" HEAD
+trap 'cd "$root"; git worktree remove --force "$src"' EXIT
+cd "$src"
 xcodegen generate -q
 
 archive() {   # $1 = destination, $2 = name
@@ -18,7 +24,7 @@ archive() {   # $1 = destination, $2 = name
     -allowProvisioningUpdates CURRENT_PROJECT_VERSION="$build" archive -quiet
   echo "==> Uploading $2"
   xcodebuild -exportArchive -archivePath "$out/$2.xcarchive" -exportPath "$out/$2" \
-    -exportOptionsPlist scripts/ExportOptions.plist -allowProvisioningUpdates -quiet
+    -exportOptionsPlist "$src/scripts/ExportOptions.plist" -allowProvisioningUpdates -quiet
 }
 
 case "$which" in
