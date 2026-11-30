@@ -1,6 +1,7 @@
 import SwiftUI
 import JournalCore
 import JournalStore
+import SwiftData
 import JournalPlatform
 
 /// Start or stop a recording, and drop pins with one tap (works offline).

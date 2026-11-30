@@ -12,7 +12,7 @@ public enum PhotoImport {
         if let localIdentifier {
             takenAt = PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: nil).firstObject?.creationDate
             if case .success(let id)? = PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: [localIdentifier])[localIdentifier] {
-                cloudID = id.stringValue
+                cloudID = id.archivalStringValue
             }
         }
         let photo = JournalPhoto(localIdentifier: localIdentifier, cloudIdentifier: cloudID, takenAt: takenAt)

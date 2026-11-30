@@ -95,7 +95,7 @@ final class AppModel {
         #if os(iOS)
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
         request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
-        try? BGTaskScheduler.shared.submit(request)
+        BGTaskScheduler.shared.submitTaskRequest(request) { _ in }   // a refused request just means no early wake-up
         #endif
     }
 }

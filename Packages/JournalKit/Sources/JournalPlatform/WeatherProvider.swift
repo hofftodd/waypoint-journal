@@ -19,7 +19,7 @@ public struct WeatherProvider: Sendable {
             highC: w.highTemperature.converted(to: .celsius).value,
             lowC: w.lowTemperature.converted(to: .celsius).value,
             precipitationMM: w.precipitationAmountByType.rainfall.converted(to: .millimeters).value,
-            snowfallCm: w.snowfallAmount.converted(to: .centimeters).value,
+            snowfallCm: w.precipitationAmountByType.snowfallAmount.amount.converted(to: .centimeters).value,
             windKph: w.wind.speed.converted(to: .kilometersPerHour).value,
             windDirection: w.wind.compassDirection.abbreviation,
             sunrise: w.sun.sunrise,
