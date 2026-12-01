@@ -264,8 +264,11 @@ extension DayFacts {
     init(_ day: JournalDay) {
         let system: MeasurementSystemChoice = Locale.current.measurementSystem == .us ? .us : .metric
         let specs = ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs
+        // A value research put in a field is only the day's once the user keeps the fact.
+        let unconfirmed = Set(day.discoveredFacts.filter { $0.status != .accepted }.compactMap(\.fieldID))
+            .subtracting(day.fields.userEdited)
         let lines: [String] = specs.compactMap { spec in
-            guard let value = day.fields[spec.id] else { return nil }
+            guard let value = day.fields[spec.id], !unconfirmed.contains(spec.id) else { return nil }
             let text: String? = switch value {
             case .text(let t): t
             case .integer(let i): "\(i)"

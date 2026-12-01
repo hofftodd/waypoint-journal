@@ -75,6 +75,26 @@ struct TripTests {
         #expect(Trip(name: "Someday").plannedDayCount == nil)
     }
 
+    @Test func dismissingAFactTakesBackItsFieldValue() {
+        let day = JournalDay(date: Self.day(19))
+        context.insert(day)
+        let zion = DiscoveredFact(label: "Wildlife", value: "289 bird, 79 mammals", scope: .place, fieldID: "hiking.wildlife",
+                                  sourceURL: URL(string: "https://en.wikipedia.org/wiki/Zion")!, sourceTitle: "Zion", quote: "289 bird")
+        let mine = DiscoveredFact(label: "Trail", value: "River Trail", scope: .place, fieldID: "hiking.trail",
+                                  sourceURL: URL(string: "https://en.wikipedia.org/wiki/Benham_Falls")!, sourceTitle: "Benham Falls", quote: "River Trail")
+        var values = FieldValues()
+        values.setAutomatically("hiking.wildlife", .text("289 bird, 79 mammals"))
+        values.setByUser("hiking.trail", .text("River Trail"))
+        day.fields = values
+        day.discoveredFacts = [zion, mine]
+
+        var facts = day.discoveredFacts
+        for i in facts.indices { facts[i].status = .dismissed }
+        day.discoveredFacts = facts
+        #expect(day.fields["hiking.wildlife"] == nil)
+        #expect(day.fields["hiking.trail"] == .text("River Trail"))          // the user's own stays
+    }
+
     @Test func allDaysGathersTheTreeInOrder() {
         let days = [27, 16, 19, 24].map { JournalDay(date: Self.day($0)) }
         for d in days { context.insert(d); d.fileIntoTrip(from: [nz]) }

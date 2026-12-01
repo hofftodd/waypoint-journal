@@ -46,6 +46,7 @@ public struct DraftBuilder {
 
         fillTrackFields(day)
         fillWorkoutFields(day, workouts: workouts)
+        day.clearDismissedFactValues()
         var values = day.fields
         values.removeMisfits(specs: ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs)
         if values != day.fields { day.fields = values }

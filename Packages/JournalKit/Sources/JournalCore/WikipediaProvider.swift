@@ -81,6 +81,27 @@ public struct WikipediaProvider: SearchProvider {
         return SourceDocument(url: pageURL(page.title), title: page.title, text: page.extract ?? "")
     }
 
+    /// The primary coordinates of each page that has them, keyed by the title asked for
+    /// (redirects followed). Pages about things rather than places have none.
+    public func coordinates(of titles: [String]) async throws -> [String: Coordinate] {
+        guard !titles.isEmpty else { return [:] }
+        let data = try await http.data(from: apiURL([
+            URLQueryItem(name: "action", value: "query"),
+            URLQueryItem(name: "prop", value: "coordinates"),
+            URLQueryItem(name: "titles", value: titles.prefix(50).joined(separator: "|")),
+            URLQueryItem(name: "redirects", value: "1"),
+            URLQueryItem(name: "colimit", value: "50"),
+            URLQueryItem(name: "format", value: "json"),
+        ]))
+        let reply = try JSONDecoder().decode(CoordinatesReply.self, from: data)
+        var byTitle: [String: Coordinate] = [:]
+        for page in reply.query?.pages?.values ?? [:].values {
+            if let c = page.coordinates?.first { byTitle[page.title] = Coordinate(latitude: c.lat, longitude: c.lon) }
+        }
+        for r in reply.query?.redirects ?? [] { byTitle[r.from] = byTitle[r.to] }
+        return byTitle
+    }
+
     // MARK: - URLs
 
     private func apiURL(_ query: [URLQueryItem]) -> URL {
@@ -131,6 +152,20 @@ private struct ExtractReply: Decodable {
     struct Query: Decodable {
         /// Keyed by page id, so a dictionary rather than an array.
         let pages: [String: Page]?
+    }
+    let query: Query?
+}
+
+private struct CoordinatesReply: Decodable {
+    struct Point: Decodable { let lat: Double; let lon: Double }
+    struct Page: Decodable {
+        let title: String
+        let coordinates: [Point]?
+    }
+    struct Redirect: Decodable { let from: String; let to: String }
+    struct Query: Decodable {
+        let pages: [String: Page]?
+        let redirects: [Redirect]?
     }
     let query: Query?
 }

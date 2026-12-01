@@ -140,9 +140,36 @@ public final class JournalDay {
         set { extraFieldSpecsData = encode(newValue); touch() }
     }
 
+    /// Clears field values that came from dismissed facts, including ones dismissed before
+    /// dismissing did this. Run when a day is drafted.
+    public func clearDismissedFactValues() {
+        clearValues(of: discoveredFacts.filter { $0.status == .dismissed })
+    }
+
+    private func clearValues(of facts: [DiscoveredFact]) {
+        var values = fields
+        for fact in facts {
+            guard let id = fact.fieldID, !values.userEdited.contains(id), let current = values[id] else { continue }
+            let fromFact: Bool = switch current {
+            case .text(let t): t == fact.value || fact.value.hasPrefix(t)
+            case .number(let n): n == fact.number
+            case .integer(let i): fact.number.map { Int($0.rounded()) == i } ?? false
+            default: false
+            }
+            if fromFact { values.values[id] = nil }
+        }
+        if values != fields { fields = values }
+    }
+
     public var discoveredFacts: [DiscoveredFact] {
         get { decode(discoveredFactsData) ?? [] }
-        set { discoveredFactsData = encode(newValue); touch() }
+        set {
+            // Dismissing a fact takes back what it put in a field (not what the user typed).
+            let wasDismissed = Set(discoveredFacts.filter { $0.status == .dismissed }.map(\.id))
+            clearValues(of: newValue.filter { $0.status == .dismissed && !wasDismissed.contains($0.id) })
+            discoveredFactsData = encode(newValue)
+            touch()
+        }
     }
 
     public var writingPrompts: [String] {

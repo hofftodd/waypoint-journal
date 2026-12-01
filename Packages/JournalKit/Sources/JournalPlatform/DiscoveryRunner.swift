@@ -1,5 +1,6 @@
 import Foundation
 import PDFKit
+import OSLog
 import JournalCore
 import JournalStore
 
@@ -13,6 +14,7 @@ public struct DiscoveryRunner {
     let wikivoyage: WikipediaProvider
     let overpass: OverpassProvider
     let maxPages = 6
+    static let log = Logger(subsystem: "com.hoffmannet.WaypointJournal", category: "discovery")
 
     public init(http: any HTTPClient = URLSessionHTTPClient(), chain: ResearchModelChain) {
         self.http = http
@@ -42,13 +44,29 @@ public struct DiscoveryRunner {
 
         // 3. Plan, then search
         let plan = try await DiscoverySteps.plan(context, using: chain)
+        // Pages known to be about here: within 10 km, or linked from a nearby map feature.
         var results: [SearchResult] = (try? await wikipedia.nearby(coordinate, radiusMetres: 10000, limit: 3)) ?? []
+        let linked = features.compactMap(\.wikipedia).filter { $0.hasPrefix("en:") }.map { String($0.dropFirst(3)) }
+        results += linked.prefix(2).map { SearchResult(title: $0, url: URL(string: "https://en.wikipedia.org/wiki/\($0.replacingOccurrences(of: " ", with: "_").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? $0)")!, snippet: "", providerID: "wikipedia") }
+
+        // Text search ignores location, so its pages must show they're about here.
+        let nearbyNames = features.map(\.name) + context.placeNames + day.fieldTexts
         for query in plan.queries {
-            results += (try? await wikipedia.search(query, near: coordinate, limit: 2)) ?? []
-            results += (try? await wikivoyage.search(query, near: coordinate, limit: 1)) ?? []
+            for (provider, limit) in [(wikipedia, 4), (wikivoyage, 2)] {
+                let found = (try? await provider.search(query, near: coordinate, limit: limit)) ?? []
+                let where_ = (try? await provider.coordinates(of: found.map(\.title))) ?? [:]
+                for result in found {
+                    if PageRelevance.isAboutHere(title: result.title, pageCoordinate: where_[result.title],
+                                                 day: coordinate, nearbyNames: nearbyNames) {
+                        results.append(result)
+                    } else {
+                        Self.log.info("Skipped \(result.title, privacy: .public): not about here")
+                    }
+                }
+            }
         }
-        var seen = Set<URL>()
-        let pages = results.filter { seen.insert($0.url).inserted }.prefix(maxPages)
+        var seen = Set<String>()
+        let pages = results.filter { seen.insert($0.title.lowercased()).inserted }.prefix(maxPages)
 
         // 4–6. Fetch, extract, verify
         let contextTokens = await chain.contextTokens()
@@ -155,5 +173,13 @@ public struct DiscoveryRunner {
         day.suggestOvernight(OvernightStay(waypoint: w, confidence: .researched,
                                            reason: "Matches \(camp.name) on a camp list (\(camp.sourceURL.host() ?? "source"))",
                                            hoursAtLocation: stay.hoursAtLocation))
+    }
+}
+
+private extension JournalDay {
+    /// Text the user or the draft put in the day's fields ("River Trail: Aspen Camp to
+    /// almost Benham Falls"), for telling whether a page names something on the day.
+    var fieldTexts: [String] {
+        fields.values.values.compactMap { if case .text(let t) = $0 { t } else { nil } } + [title]
     }
 }
