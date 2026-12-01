@@ -46,6 +46,9 @@ public struct DraftBuilder {
 
         fillTrackFields(day)
         fillWorkoutFields(day, workouts: workouts)
+        var values = day.fields
+        values.removeMisfits(specs: ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs)
+        if values != day.fields { day.fields = values }
         try? context.save()
         enrichment.enqueue(for: day)
     }

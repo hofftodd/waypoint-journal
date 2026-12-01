@@ -9,15 +9,17 @@ public enum JournalStore {
     public static let deviceTypes: [any PersistentModel.Type] = [LocationSample.self, EnrichmentTask.self, TripCampList.self]
 
     /// `inMemory` for tests and previews; `cloudSync` false runs without iCloud (simulator without an account).
-    public static func makeContainer(inMemory: Bool = false, cloudSync: Bool = true) throws -> ModelContainer {
+    /// `suffix` names separate store files ("Journal-Debug"): development builds use their own
+    /// data, so they never touch the journal that TestFlight builds sync.
+    public static func makeContainer(inMemory: Bool = false, cloudSync: Bool = true, suffix: String = "") throws -> ModelContainer {
         let synced = ModelConfiguration(
-            "Journal",
+            "Journal" + suffix,
             schema: Schema(syncedTypes),
             isStoredInMemoryOnly: inMemory,
             cloudKitDatabase: (cloudSync && !inMemory) ? .private(cloudKitContainer) : .none
         )
         let device = ModelConfiguration(
-            "Device",
+            "Device" + suffix,
             schema: Schema(deviceTypes),
             isStoredInMemoryOnly: inMemory,
             cloudKitDatabase: .none

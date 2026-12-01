@@ -33,7 +33,7 @@ public struct DiscoveryRunner {
         let features = (try? await overpass.features(near: coordinate, within: 5000)) ?? []
         let specs = ActivityCatalog.fields(for: day.activity)
         let unfilled = Dictionary(uniqueKeysWithValues: specs
-            .filter { $0.source != .manual && day.fields[$0.id] == nil }
+            .filter { !$0.source.isMeasured && $0.kind.takesAFact && day.fields[$0.id] == nil }
             .map { ($0.id, $0.label) })
         let context = DiscoveryContext(activity: day.activity, date: day.date, coordinate: coordinate,
                                        placeNames: day.sortedVisits.compactMap(\.name),
@@ -114,12 +114,15 @@ public struct DiscoveryRunner {
         }
         day.discoveredFacts = merged
 
-        // Facts that name a field fill it, unless the user already did.
+        // Facts that name a field fill it when they fit it, unless the user already did.
+        let specs = ActivityCatalog.fields(for: day.activity) + day.extraFieldSpecs
         var values = day.fields
         for fact in merged where fact.status != .dismissed {
-            guard let id = fact.fieldID else { continue }
-            values.setAutomatically(id, fact.number.map { .number($0) } ?? .text(fact.value))
+            guard let id = fact.fieldID, let spec = specs.first(where: { $0.id == id }),
+                  let value = FactFit.value(fact, for: spec) else { continue }
+            values.setAutomatically(id, value)
         }
+        values.removeMisfits(specs: specs)
         day.fields = values
 
         // Up to 5 suggested fields that aren't already in the catalog.

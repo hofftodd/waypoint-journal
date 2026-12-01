@@ -22,11 +22,16 @@ struct WaypointJournalApp: App {
         #endif
         let container: ModelContainer
         var syncEnabled = true
+        #if DEBUG
+        let suffix = "-Debug"      // development builds keep their own journal (and CloudKit's Development database)
+        #else
+        let suffix = ""
+        #endif
         do {
-            container = try JournalStore.makeContainer()
+            container = try JournalStore.makeContainer(suffix: suffix)
         } catch {
             // No iCloud account (fresh simulator): keep working locally and say so in the sidebar.
-            container = try! JournalStore.makeContainer(cloudSync: false)
+            container = try! JournalStore.makeContainer(cloudSync: false, suffix: suffix)
             syncEnabled = false
         }
         let model = AppModel(container: container, syncEnabled: syncEnabled)
