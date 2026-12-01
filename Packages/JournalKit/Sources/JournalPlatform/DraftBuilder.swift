@@ -25,8 +25,10 @@ public struct DraftBuilder {
         public var healthChecked = false
     }
 
+    /// `force` (Update with AI) chooses the activity again even when nothing new came in;
+    /// otherwise it's chosen once per set of inputs (docs/plan.md, When AI runs again).
     @discardableResult
-    public func build(_ day: JournalDay) async -> Report {
+    public func build(_ day: JournalDay, force: Bool = false) async -> Report {
         let context = container.mainContext
         // Apple Health first: a workout's route becomes recorded fixes for everything below.
         let workouts = await HealthWorkouts.workouts(for: day, in: context)
@@ -41,7 +43,7 @@ public struct DraftBuilder {
         await updateNight(day, in: context)
 
         // Activity: on-device model with rules as evidence (never overrides the user's pick).
-        if day.activitySource != .user {
+        if day.activitySource != .user, force || !day.ranOnCurrentBasis("activity") {
             let photos = await PhotoScanner().candidates(in: day.interval)
             var signals = await DaySignalsBuilder.signals(for: day, photos: photos, in: context)
             signals.workouts = workouts
@@ -51,6 +53,7 @@ public struct DraftBuilder {
                 day.suggestActivity(choice.kind, source: choice.decidedBy == "rules" ? .rules : .ai, reason: choice.reason)
             }
             await suggestPhotos(photos, for: day, in: context)
+            day.recordRun("activity")
         }
 
         fillTrackFields(day)

@@ -61,6 +61,7 @@ struct WaypointJournalApp: App {
         // The Mac's own Settings window (⌘,).
         Settings {
             NavigationStack { SettingsView() }
+                .environment(model)
                 .frame(minWidth: 520, minHeight: 600)
         }
         #endif

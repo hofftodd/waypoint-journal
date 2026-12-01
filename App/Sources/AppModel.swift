@@ -19,6 +19,7 @@ final class AppModel {
     let enrichment: EnrichmentRunner
     /// False when iCloud wasn't available at launch and the journal is on this device only.
     let syncEnabled: Bool
+    let sync = SyncMonitor()
     /// Set by the welcome screen; nothing asks for a permission before it.
     var onboarded = UserDefaults.standard.bool(forKey: "onboardingDone") {
         didSet { UserDefaults.standard.set(onboarded, forKey: "onboardingDone") }

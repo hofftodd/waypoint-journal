@@ -101,6 +101,10 @@ public struct ConditionsSnapshot: Codable, Hashable, Sendable {
     public var weather: WeatherSummary?
     public var water: WaterReading?
     public var snow: SnowReport?
+    /// What each automatic run (lookups, summary, research, activity) last used, by name:
+    /// automatic runs repeat only when this changes (docs/plan.md, Which days get an entry →
+    /// When AI runs again). Kept here, in synced data, so the Mac doesn't redo the phone's work.
+    public var basis: [String: String]?
     public init(weather: WeatherSummary? = nil, water: WaterReading? = nil, snow: SnowReport? = nil) {
         self.weather = weather; self.water = water; self.snow = snow
     }

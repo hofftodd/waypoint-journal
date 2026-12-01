@@ -389,6 +389,24 @@ when one is made. The Mac makes no days on its own. The default activity is **Ho
 - Mac and iPad: no tracking; they read synced days and can run photo suggestions against
   their own Photos library (matched through cloud identifiers).
 
+### When AI runs again
+
+A finished day isn't researched or rewritten again every time the app opens. Each automatic
+run (weather, water, snow, the summary, research, the activity choice) records in the day's
+synced conditions what it was based on (`JournalDay.runBasis`), and runs again only when that
+changes:
+
+| Run | Runs again when |
+|---|---|
+| Weather | the day moves (~1 km), or the day ends (a forecast becomes the record) |
+| Water, snow | the day moves, the activity changes, or the day ends |
+| Research | the day moves, the activity changes, or a track arrives (a watch workout) |
+| Summary | any of those, the track's length (whole km), the stops, the night, weather arriving |
+| Activity | the day moves, the track, the stops, or the day ends |
+
+The record is synced, so the Mac doesn't redo what the phone did. Update with AI and setting
+the day's location always run everything again.
+
 ## UI conventions
 
 - `NavigationSplitView`: sidebar = trips then days (newest first), detail = `DayView`.

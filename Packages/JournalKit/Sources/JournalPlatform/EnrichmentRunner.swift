@@ -37,7 +37,9 @@ public final class EnrichmentRunner {
         monitor.start(queue: .main)
     }
 
-    /// Queue the lookups a day needs, skipping kinds already queued for it.
+    /// Queue the lookups a day needs, skipping kinds already queued for it and kinds that
+    /// already ran on what the day has now (docs/plan.md, When AI runs again): opening the
+    /// app doesn't redo a finished day. `requeue` (Update with AI, a new location) redoes all.
     public func enqueue(for day: JournalDay) {
         guard let coordinate = day.coordinate else { return }
         let context = container.mainContext
@@ -49,7 +51,7 @@ public final class EnrichmentRunner {
         case .skiing: kinds.append(.snow)
         default: break
         }
-        for kind in kinds where !existing.contains(where: { $0.kind == kind }) {
+        for kind in kinds where !existing.contains(where: { $0.kind == kind }) && !day.ranOnCurrentBasis(kind.rawValue) {
             context.insert(EnrichmentTask(kind: kind, dayID: day.id, coordinate: coordinate, interval: day.interval))
         }
         for visit in day.visits ?? [] where visit.name == nil
@@ -61,8 +63,8 @@ public final class EnrichmentRunner {
         if isOnline { Task { await runDue() } }
     }
 
-    /// The day moved (the user set its location): drop its queued lookups and conditions
-    /// from the old place and look everything up again for the new one.
+    /// The day moved (the user set its location), or the user asked for Update with AI: drop
+    /// its queued lookups and conditions (with the record of what ran) and do everything again.
     public func requeue(for day: JournalDay) {
         let context = container.mainContext
         let dayID = day.id
@@ -70,7 +72,10 @@ public final class EnrichmentRunner {
         for task in (try? context.fetch(FetchDescriptor<EnrichmentTask>(predicate: #Predicate { $0.dayID == dayID }))) ?? [] {
             context.delete(task)
         }
-        day.conditions = ConditionsSnapshot()
+        // Keep the activity choice's record: Update with AI has just made it.
+        var fresh = ConditionsSnapshot()
+        fresh.basis = day.conditions.basis?.filter { $0.key == "activity" }
+        day.conditions = fresh
         try? context.save()
         enqueue(for: day)
     }
@@ -107,6 +112,10 @@ public final class EnrichmentRunner {
             do {
                 try await run(task, day: day)
                 Self.log.info("lookup \(task.kindRaw, privacy: .public): done")
+                // Research that's turned off didn't run: let it run when it's turned on.
+                if task.kind != .placeName, !(task.kind == .discovery && IntelligenceSettings.load().discovery == .off) {
+                    day.recordRun(task.kindRaw)
+                }
                 context.delete(task)
             } catch is DeferredTask {
                 Self.log.info("lookup \(task.kindRaw, privacy: .public): deferred")

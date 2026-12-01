@@ -86,7 +86,7 @@ struct DayView: View {
         updateNote = nil
         day.discoveryApproved = true
         Self.log.info("update: building draft for \(day.date, privacy: .public)")
-        let report = await DraftBuilder(container: model.container, enrichment: model.enrichment).build(day)
+        let report = await DraftBuilder(container: model.container, enrichment: model.enrichment).build(day, force: true)
         let health = Self.describe(report)
         Self.log.info("update: draft built; coordinate \(day.coordinate == nil ? "none" : "set", privacy: .public), online \(model.enrichment.isOnline, privacy: .public)")
         guard day.coordinate != nil else {

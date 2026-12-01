@@ -137,6 +137,7 @@ struct SyncStatusLine: View {
 
     private var status: (String, String)? {
         if !model.syncEnabled { return ("On this device only. Sign in to iCloud to sync.", "icloud.slash") }
+        if let problem = model.sync.problem { return (problem, "exclamationmark.icloud") }
         let days = Set(pending.map(\.dayID)).count
         if !model.enrichment.isOnline {
             return days > 0 ? ("Offline. \(days) \(days == 1 ? "day waits" : "days wait") for lookups.", "wifi.slash")

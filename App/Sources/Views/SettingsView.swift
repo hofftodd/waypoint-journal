@@ -3,6 +3,7 @@ import JournalPlatform
 
 /// Location capture, AI models (Apple first, then the user's own server) and discovery.
 struct SettingsView: View {
+    @Environment(AppModel.self) private var model
     @State private var settings = IntelligenceSettings.load()
     @State private var apiKey = Keychain.get(IntelligenceSettings.apiKeyAccount) ?? ""
     @State private var urlsText = ""
@@ -23,6 +24,18 @@ struct SettingsView: View {
                 Text("Location")
             } footer: {
                 Text("Places only uses cell and Wi-Fi to note where you stop, with very little battery. It mostly stops without cell signal, so start a multi-day recording for river and backcountry trips; GPS works without signal.")
+            }
+
+            Section {
+                LabeledContent("Last sent", value: Self.when(model.sync.lastSent))
+                LabeledContent("Last received", value: Self.when(model.sync.lastReceived))
+                if let problem = model.sync.problem {
+                    Label(problem, systemImage: "exclamationmark.icloud").foregroundStyle(.red)
+                }
+            } header: {
+                Text("iCloud sync")
+            } footer: {
+                Text(model.syncEnabled ? "Since the app opened. Changes go to your other devices while the app is open." : "Sign in to iCloud to sync this journal with your other devices.")
             }
 
             if HealthWorkouts.isAvailable {
@@ -95,5 +108,9 @@ struct SettingsView: View {
             settings.serverURLs = urlsText.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.isEmpty }
         }
         .onChange(of: apiKey) { Keychain.set(apiKey, for: IntelligenceSettings.apiKeyAccount) }
+    }
+
+    static func when(_ date: Date?) -> String {
+        date.map { $0.formatted(date: .omitted, time: .shortened) } ?? "Not yet"
     }
 }
