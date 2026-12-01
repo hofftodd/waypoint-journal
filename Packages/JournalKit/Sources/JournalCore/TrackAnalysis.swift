@@ -35,7 +35,7 @@ public enum TrackAnalysis {
         guard !kept.isEmpty else { return summary }
         summary.start = kept.first?.time
         summary.end = kept.last?.time
-        summary.simplifiedPath = simplifiedPath(kept.map(\.coordinate))
+        (summary.simplifiedPath, summary.pathBreaks) = simplifiedPath(kept)
 
         var segments: [TrackSegment] = []
         for i in 1..<kept.count {
@@ -198,10 +198,20 @@ public enum TrackAnalysis {
         return best
     }
 
-    /// At most 200 coordinates, evenly sampled by index, always including the first and last.
-    private static func simplifiedPath(_ coordinates: [Coordinate]) -> [Coordinate] {
-        let count = coordinates.count
-        guard count > 200 else { return coordinates }
-        return (0..<200).map { coordinates[Int((Double($0) * Double(count - 1) / 199).rounded())] }
+    /// About 200 coordinates, evenly sampled by index, always including the first and last
+    /// and both ends of every gap; plus where the gaps are, so the map leaves them open.
+    /// A gap is 20 minutes and 500 m with nothing recorded in between.
+    static func simplifiedPath(_ points: [TrackPoint]) -> ([Coordinate], [Int]?) {
+        let count = points.count
+        guard count > 0 else { return ([], nil) }
+        let gapStarts = (1..<max(count, 1)).filter { i in
+            points[i].time.timeIntervalSince(points[i - 1].time) > 20 * 60
+                && points[i].coordinate.distance(to: points[i - 1].coordinate) > 500
+        }
+        var indexes = Set(count > 200 ? (0..<200).map { Int((Double($0) * Double(count - 1) / 199).rounded()) } : Array(0..<count))
+        for i in gapStarts { indexes.insert(i - 1); indexes.insert(i) }
+        let sorted = indexes.sorted()
+        let breaks = gapStarts.compactMap { sorted.firstIndex(of: $0) }
+        return (sorted.map { points[$0].coordinate }, breaks.isEmpty ? nil : breaks)
     }
 }

@@ -131,3 +131,28 @@ struct TrackAnalysisTests {
         #expect(s.simplifiedPath.count == 10)
     }
 }
+
+struct TrackGapTests {
+    @Test func aGapInTheRecordingIsNotBridged() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        func p(_ minutes: Double, _ lat: Double) -> TrackPoint {
+            TrackPoint(time: t0.addingTimeInterval(minutes * 60), coordinate: Coordinate(latitude: lat, longitude: -121.4))
+        }
+        // Morning walk, then two hours later another 30 km north.
+        let points = (0..<30).map { p(Double($0), 43.97 + Double($0) * 0.0005) }
+                   + (0..<30).map { p(150 + Double($0), 44.25 + Double($0) * 0.0005) }
+        let s = TrackAnalysis.summarize(points)
+        #expect(s.pathBreaks == [30])
+        #expect(s.pathPieces.map(\.count) == [30, 30])
+
+        let one = TrackAnalysis.summarize(Array(points.prefix(30)))
+        #expect(one.pathBreaks == nil)
+        #expect(one.pathPieces.count == 1)
+    }
+
+    @Test func oldSummariesStillDecode() throws {
+        let old = #"{"distanceMetres":10,"elevationGainMetres":0,"elevationLossMetres":0,"movingTimeSeconds":0,"maxSpeedMPS":0,"averageMovingSpeedMPS":0,"skiRuns":0,"skiVerticalMetres":0,"simplifiedPath":[]}"#
+        let s = try JSONDecoder().decode(TrackSummary.self, from: Data(old.utf8))
+        #expect(s.pathPieces.isEmpty)
+    }
+}

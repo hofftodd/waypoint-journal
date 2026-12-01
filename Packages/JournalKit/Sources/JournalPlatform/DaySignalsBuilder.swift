@@ -15,7 +15,12 @@ public enum DaySignalsBuilder {
         let descriptor = FetchDescriptor<LocationSample>(
             predicate: #Predicate { $0.timestamp >= start && $0.timestamp < end },
             sortBy: [SortDescriptor(\.timestamp)])
-        return ((try? context.fetch(descriptor)) ?? []).map(\.trackPoint)
+        let all = (try? context.fetch(descriptor)) ?? []
+        // A recorded route (a watch workout, an in-app recording) is the day's track; the
+        // phone's occasional background fixes only stand in when there's none. Mixing them
+        // drew a straight line from home to the trailhead.
+        let recorded = all.filter(\.isActivityRecording)
+        return (recorded.count >= 10 ? recorded : all).map(\.trackPoint)
     }
 
     public static func signals(for day: JournalDay, photos: [PhotoCandidate], in context: ModelContext) async -> DaySignals {

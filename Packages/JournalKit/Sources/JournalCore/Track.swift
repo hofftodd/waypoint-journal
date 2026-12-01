@@ -35,6 +35,16 @@ public struct TrackSummary: Codable, Hashable, Sendable {
     public var end: Date?
     /// Up to 200 points along the track, for the map.
     public var simplifiedPath: [Coordinate] = []
+    /// Indexes into `simplifiedPath` where a new piece starts (a gap in the recording: two
+    /// workouts, or the phone off). The map doesn't draw a line across them. Optional so
+    /// summaries saved before it still decode.
+    public var pathBreaks: [Int]?
+
+    /// The path in drawable pieces.
+    public var pathPieces: [[Coordinate]] {
+        let starts = [0] + (pathBreaks ?? []).filter { $0 > 0 && $0 < simplifiedPath.count } + [simplifiedPath.count]
+        return zip(starts, starts.dropFirst()).map { Array(simplifiedPath[$0..<$1]) }.filter { !$0.isEmpty }
+    }
 
     public init() {}
 }

@@ -9,6 +9,8 @@ struct DayMapSection: View {
     let day: JournalDay
 
     private var path: [CLLocationCoordinate2D] { (day.trackSummary?.simplifiedPath ?? []).map(\.clLocation) }
+    /// Drawn piece by piece, so a gap in the recording isn't bridged by a straight line.
+    private var pieces: [[CLLocationCoordinate2D]] { (day.trackSummary?.pathPieces ?? []).map { $0.map(\.clLocation) } }
     private var stops: [PlaceVisit] { day.sortedVisits.filter { ($0.duration ?? 0) >= 10 * 60 || $0.name != nil } }
     private var night: Waypoint? { day.overnight?.waypoint.coordinate == nil ? nil : day.overnight?.waypoint }
 
@@ -16,9 +18,11 @@ struct DayMapSection: View {
         if !path.isEmpty || !stops.isEmpty || night != nil {
             Section {
                 Map(initialPosition: startPosition, interactionModes: [.pan, .zoom]) {
-                    if path.count >= 2 {
-                        MapPolyline(coordinates: path)
-                            .stroke(.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    ForEach(pieces.indices, id: \.self) { i in
+                        if pieces[i].count >= 2 {
+                            MapPolyline(coordinates: pieces[i])
+                                .stroke(.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                        }
                     }
                     if let start = path.first {
                         Annotation("Start", coordinate: start) {
