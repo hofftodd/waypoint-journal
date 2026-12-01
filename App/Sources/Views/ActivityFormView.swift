@@ -166,17 +166,26 @@ struct ActivityFormView: View {
 private struct PeopleField: View {
     let label: String
     @Binding var people: [String]
+    /// What the user typed, kept as is: rebuilding it from the names on every keystroke
+    /// dropped a comma the moment it was typed.
+    @State private var text = ""
 
     var body: some View {
         LabeledContent(label) {
-            TextField(label, text: Binding {
-                people.joined(separator: ", ")
-            } set: {
-                people = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            }, prompt: Text("Names, separated by commas"))
-            .labelsHidden()
-            .multilineTextAlignment(.trailing)
+            TextField(label, text: $text, prompt: Text("Names, separated by commas"))
+                .labelsHidden()
+                .multilineTextAlignment(.trailing)
+                .onAppear { text = people.joined(separator: ", ") }
+                .onChange(of: text) { people = Self.names(in: text) }
+                .onChange(of: people) {
+                    // Changed elsewhere (another device, the AI): show it, unless it's what's typed.
+                    if Self.names(in: text) != people { text = people.joined(separator: ", ") }
+                }
         }
+    }
+
+    static func names(in text: String) -> [String] {
+        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 }
 
