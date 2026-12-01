@@ -97,6 +97,7 @@ public struct DraftBuilder {
             let v: FieldValue? = switch spec.source {
             case .trackDistance: totals.distanceMetres.map { .number($0) }
             case .elevationGain: totals.elevationGainMetres.map { .number($0) }
+            case .movingTime: totals.durationSeconds > 0 ? .number(totals.durationSeconds) : nil
             case .averageHeartRate: totals.averageHeartRate.map { .integer(Int($0.rounded())) }
             case .activeEnergy: totals.activeEnergyKcal.map { .integer(Int($0.rounded())) }
             default: nil
