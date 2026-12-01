@@ -86,10 +86,11 @@ struct DayView: View {
         updateNote = nil
         day.discoveryApproved = true
         Self.log.info("update: building draft for \(day.date, privacy: .public)")
-        await DraftBuilder(container: model.container, enrichment: model.enrichment).build(day)
+        let report = await DraftBuilder(container: model.container, enrichment: model.enrichment).build(day)
+        let health = Self.describe(report)
         Self.log.info("update: draft built; coordinate \(day.coordinate == nil ? "none" : "set", privacy: .public), online \(model.enrichment.isOnline, privacy: .public)")
         guard day.coordinate != nil else {
-            updateNote = "Set the day's location so Waypoint can look up its weather and places."
+            updateNote = (health.map { $0 + " " } ?? "") + "Set the day's location so Waypoint can look up its weather and places."
             return
         }
         model.enrichment.requeue(for: day)
@@ -100,9 +101,25 @@ struct DayView: View {
         await model.enrichment.runDue()
         Self.log.info("update: lookups done; still running \(model.enrichment.running, privacy: .public)")
         // runDue returns at once when another run is going; that run picks these tasks up.
-        updateNote = model.enrichment.running
+        updateNote = (health.map { $0 + " " } ?? "") + (model.enrichment.running
             ? "Looking things up… the day fills in as results arrive."
-            : "Updated \(Date.now.formatted(date: .omitted, time: .shortened))."
+            : "Updated \(Date.now.formatted(date: .omitted, time: .shortened)).")
+    }
+
+    /// One line on what Apple Health had for the day, so a missing workout isn't a mystery.
+    static func describe(_ report: DraftBuilder.Report) -> String? {
+        guard report.healthChecked else { return nil }
+        guard !report.workouts.isEmpty else {
+            return "No Apple Health workouts found for this day (if you recorded one, check Settings → Health → Data Access & Devices → Waypoint Journal)."
+        }
+        let list = report.workouts.map { w in
+            var s = "\(w.name), \(Duration.seconds(w.durationSeconds).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))"
+            if let d = w.distanceMetres, d > 0 {
+                s += ", " + Measurement(value: d, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+            }
+            return s
+        }
+        return "From Apple Health: " + list.joined(separator: "; ") + "."
     }
 
     private var header: some View {

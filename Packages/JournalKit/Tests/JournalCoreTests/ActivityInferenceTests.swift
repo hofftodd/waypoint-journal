@@ -84,3 +84,13 @@ struct ActivityInferenceTests {
         #expect(g.first?.kind == .roadTrip)
     }
 }
+
+struct WorkoutTotalsWalkTests {
+    @Test func aWalkCountsOnceTheDayIsAHike() {
+        let walk = WorkoutSignal(kind: nil, name: "Walking", start: .now, end: .now.addingTimeInterval(6000),
+                                 distanceMetres: 8000, elevationGainMetres: 40)
+        #expect(WorkoutTotals([walk], kind: .hiking)?.elevationGainMetres == 40)
+        #expect(WorkoutTotals([walk], kind: .hiking)?.durationSeconds == 6000)
+        #expect(WorkoutTotals([walk], kind: .biking) == nil)
+    }
+}

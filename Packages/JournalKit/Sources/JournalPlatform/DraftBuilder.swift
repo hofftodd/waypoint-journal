@@ -17,7 +17,16 @@ public struct DraftBuilder {
         self.enrichment = enrichment
     }
 
-    public func build(_ day: JournalDay) async {
+    /// What a build found, for telling the user.
+    public struct Report: Sendable {
+        /// Workouts in Apple Health that overlap the day (none on the Mac, which can't read them).
+        public var workouts: [WorkoutSignal] = []
+        /// Whether Health could be asked at all (iPhone, setting on).
+        public var healthChecked = false
+    }
+
+    @discardableResult
+    public func build(_ day: JournalDay) async -> Report {
         let context = container.mainContext
         // Apple Health first: a workout's route becomes recorded fixes for everything below.
         let workouts = await HealthWorkouts.workouts(for: day, in: context)
@@ -52,6 +61,7 @@ public struct DraftBuilder {
         if values != day.fields { day.fields = values }
         try? context.save()
         enrichment.enqueue(for: day)
+        return Report(workouts: workouts, healthChecked: HealthWorkouts.isAvailable && IntelligenceSettings.load().useHealthWorkouts)
     }
 
     /// The night after `day`: locate from fixes 21:00–06:00, then name from nearby map data
