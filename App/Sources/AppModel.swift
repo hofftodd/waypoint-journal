@@ -95,29 +95,38 @@ final class AppModel {
         // On the main queue: this model is main-actor code, and Swift 6 stops the app when
         // it's called from BackgroundTasks' own queue (build 68 crashed in a 4:54 am refresh).
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskID, using: .main) { task in
-            MainActor.assumeIsolated {
-                self.scheduleRefresh()
-                var finished = false
-                let finish = { (success: Bool) in
-                    guard !finished else { return }
-                    finished = true
-                    task.setTaskCompleted(success: success)
-                }
-                let work = Task { @MainActor in
-                    await self.enrichment.runDue()
-                    finish(true)
-                }
-                // Out of time: stop and say so, or iOS ends the app and runs refreshes less often.
-                task.expirationHandler = {
-                    DispatchQueue.main.async {
-                        work.cancel()
-                        finish(false)
-                    }
-                }
-            }
+            MainActor.assumeIsolated { self.startRefresh(task) }
         }
         #endif
     }
+
+    #if os(iOS)
+    @ObservationIgnored private var refresh: (task: BGTask, work: Task<Void, Never>)?
+
+    private func startRefresh(_ task: BGTask) {
+        scheduleRefresh()
+        let work = Task { @MainActor in
+            await self.enrichment.runDue()
+            self.finishRefresh(success: true)
+        }
+        refresh = (task, work)
+        // iOS calls this on a queue of its own: a @Sendable closure, so Swift doesn't treat
+        // it as main-actor code (that check is what crashed build 68), hopping to main.
+        task.expirationHandler = { @Sendable [weak self] in
+            Task { @MainActor in
+                self?.refresh?.work.cancel()
+                self?.finishRefresh(success: false)
+            }
+        }
+    }
+
+    /// Completes the refresh once; the later of finishing and running out of time does nothing.
+    private func finishRefresh(success: Bool) {
+        guard let current = refresh else { return }
+        refresh = nil
+        current.task.setTaskCompleted(success: success)
+    }
+    #endif
 
     private func scheduleRefresh() {
         #if os(iOS)
