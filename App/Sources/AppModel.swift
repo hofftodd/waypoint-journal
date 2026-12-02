@@ -92,11 +92,28 @@ final class AppModel {
 
     func registerBackgroundTasks() {
         #if os(iOS)
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskID, using: nil) { task in
-            Task { @MainActor in
+        // On the main queue: this model is main-actor code, and Swift 6 stops the app when
+        // it's called from BackgroundTasks' own queue (build 68 crashed in a 4:54 am refresh).
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskID, using: .main) { task in
+            MainActor.assumeIsolated {
                 self.scheduleRefresh()
-                await self.enrichment.runDue()
-                task.setTaskCompleted(success: true)
+                var finished = false
+                let finish = { (success: Bool) in
+                    guard !finished else { return }
+                    finished = true
+                    task.setTaskCompleted(success: success)
+                }
+                let work = Task { @MainActor in
+                    await self.enrichment.runDue()
+                    finish(true)
+                }
+                // Out of time: stop and say so, or iOS ends the app and runs refreshes less often.
+                task.expirationHandler = {
+                    DispatchQueue.main.async {
+                        work.cancel()
+                        finish(false)
+                    }
+                }
             }
         }
         #endif
@@ -106,7 +123,7 @@ final class AppModel {
         #if os(iOS)
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
         request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
-        BGTaskScheduler.shared.submitTaskRequest(request) { _ in }   // a refused request just means no early wake-up
+        try? BGTaskScheduler.shared.submit(request)   // a refused request just means no early wake-up
         #endif
     }
 }
