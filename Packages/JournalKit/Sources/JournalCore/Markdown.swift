@@ -81,10 +81,26 @@ public enum Markdown {
         blocks(source).compactMap { block -> String? in
             switch block {
             case .heading(_, let text), .paragraph(let text), .quote(let text), .listItem(_, _, let text):
-                let inline = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
-                return inline.map { String($0.characters) } ?? text
+                return inlinePlain(text)
             case .rule: return nil
             }
         }.joined(separator: "\n")
+    }
+
+    /// One line's text without inline marks (emphasis, code, links).
+    static func inlinePlain(_ text: String) -> String {
+        #if canImport(Darwin)
+        let inline = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        return inline.map { String($0.characters) } ?? text
+        #else
+        // Linux Foundation has no Markdown parser; this covers what the editor writes, so the
+        // package's tests run in the ai-delegate Linux sandbox.
+        var s = text.replacingOccurrences(of: #"!?\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
+        for mark in ["**", "__", "~~", "`", "*", "_"] {
+            s = s.replacingOccurrences(of: "(?<![\\w\\\\])" + NSRegularExpression.escapedPattern(for: mark) + "(\\S(?:.*?\\S)?)" + NSRegularExpression.escapedPattern(for: mark) + "(?!\\w)",
+                                       with: "$1", options: .regularExpression)
+        }
+        return s
+        #endif
     }
 }
