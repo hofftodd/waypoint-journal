@@ -45,7 +45,8 @@ public final class EnrichmentRunner {
         let context = container.mainContext
         let dayID = day.id
         let existing = (try? context.fetch(FetchDescriptor<EnrichmentTask>(predicate: #Predicate { $0.dayID == dayID }))) ?? []
-        var kinds: [EnrichmentKind] = [.weather, .summary, .discovery]
+        var kinds: [EnrichmentKind] = [.weather, .summary]
+        if IntelligenceSettings.load().discovery != .off { kinds.append(.discovery) }
         switch day.activity {
         case .fishing, .rafting: kinds.append(.water)
         case .skiing: kinds.append(.snow)
@@ -112,9 +113,14 @@ public final class EnrichmentRunner {
             do {
                 try await run(task, day: day)
                 Self.log.info("lookup \(task.kindRaw, privacy: .public): done")
-                // Research that's turned off didn't run: let it run when it's turned on.
+                // Research queued before it was turned off didn't run; don't mark it done.
                 if task.kind != .placeName, !(task.kind == .discovery && IntelligenceSettings.load().discovery == .off) {
                     day.recordRun(task.kindRaw)
+                    // What this found may be new input for another run (weather for the
+                    // summary): queue those; runs whose inputs didn't change are skipped.
+                    context.delete(task)
+                    enqueue(for: day)
+                    continue
                 }
                 context.delete(task)
             } catch is DeferredTask {
