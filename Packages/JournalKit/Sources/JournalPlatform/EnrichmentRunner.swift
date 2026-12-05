@@ -23,6 +23,8 @@ public final class EnrichmentRunner {
     /// The network as it is this moment (the monitor's last report can lag at launch).
     public var isOnlineNow: Bool { monitor.currentPath.status == .satisfied || isOnline }
     public private(set) var running = false
+    /// Why AI work is on hold, in the model's own words, while the chosen model is busy.
+    public private(set) var waitingOnModel: String?
 
     public init(container: ModelContainer, registry: ProviderRegistry) {
         self.container = container
@@ -118,6 +120,7 @@ public final class EnrichmentRunner {
             do {
                 try await run(task, day: day)
                 Self.log.info("lookup \(task.kindRaw, privacy: .public): done")
+                if [.summary, .discovery].contains(task.kind) { waitingOnModel = nil }
                 // Research queued before it was turned off didn't run; don't mark it done.
                 if task.kind != .placeName, !(task.kind == .discovery && IntelligenceSettings.load().discovery == .off) {
                     day.recordRun(task.kindRaw)
@@ -128,6 +131,12 @@ public final class EnrichmentRunner {
                     continue
                 }
                 context.delete(task)
+            } catch ResearchModelError.busy(let why) {
+                // The chosen model is busy (a reserved server, a rate limit). Not a failure:
+                // try again in ten minutes, however long it stays busy.
+                Self.log.info("lookup \(task.kindRaw, privacy: .public): model busy, waiting: \(why, privacy: .public)")
+                task.nextAttempt = .now.addingTimeInterval(600)
+                waitingOnModel = why
             } catch is DeferredTask {
                 Self.log.info("lookup \(task.kindRaw, privacy: .public): deferred")
                 // Waits on another task (e.g. summary after weather): try again shortly.
@@ -202,7 +211,7 @@ public final class EnrichmentRunner {
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
             // Wait for the weather only while it hasn't failed; a failing lookup retries for hours.
             if pending.contains(where: { [.weather, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
-            let writing = await DayWriter.write(DayFacts(day), using: IntelligenceSettings.load().modelChain(for: .writing))
+            let writing = try await DayWriter.write(DayFacts(day), using: IntelligenceSettings.load().modelChain(for: .writing))
             day.suggestTitle(writing.title)
             day.summary = writing.summary
             day.writingPrompts = writing.prompts

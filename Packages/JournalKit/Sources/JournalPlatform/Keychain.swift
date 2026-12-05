@@ -228,6 +228,8 @@ public enum ModelCheck {
             return (false, why)
         } catch ResearchModelError.invalidOutput(let why) {
             return (false, "It answered, but not in the form asked for: \(why)")
+        } catch ResearchModelError.busy(let why) {
+            return (false, "Reached it, but it's busy: \(why)")
         } catch ResearchModelError.quotaExceeded {
             return (false, "Out of quota for now.")
         } catch {

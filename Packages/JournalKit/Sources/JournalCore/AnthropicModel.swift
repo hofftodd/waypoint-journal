@@ -102,6 +102,10 @@ public struct AnthropicModel: ResearchModel {
         guard reply.status == 200 else {
             let message = (try? JSONDecoder().decode(ErrorReply.self, from: reply.body))?.error.message
                 ?? String(decoding: reply.body.prefix(300), as: UTF8.self)
+            // Still rate limited or overloaded after the retries above: wait, don't give up.
+            if reply.status == 429 || reply.status == 503 || reply.status == 529 {
+                throw ResearchModelError.busy("Anthropic API \(reply.status): \(message)")
+            }
             throw ResearchModelError.unavailable("Anthropic API \(reply.status): \(message)")
         }
         guard let message = try? JSONDecoder().decode(Message.self, from: reply.body) else {

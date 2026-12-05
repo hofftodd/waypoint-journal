@@ -144,6 +144,10 @@ struct SyncStatusLine: View {
                             : ("Offline. Everything you write is saved.", "wifi.slash")
         }
         if model.enrichment.running, days > 0 { return ("Filling in \(days) \(days == 1 ? "day" : "days")…", "arrow.triangle.2.circlepath") }
+        // The chosen model is turning work away for now; the app tries again every ten minutes.
+        if model.enrichment.waitingOnModel != nil, days > 0 {
+            return ("Your model is busy. \(days) \(days == 1 ? "day waits" : "days wait") for it.", "hourglass")
+        }
         return nil
     }
 }

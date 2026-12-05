@@ -33,34 +33,49 @@ struct PageReadingTests {
     /// How many pieces the 8K model's window cuts the page into (at most 4 are read).
     var smallPieces: Int { min(4, DiscoverySteps.chunks(of: page.text, contextTokens: 8_192).count) }
 
-    @Test func aBigModelGetsThePageInOnePieceASmallOneInSeveral() async {
+    @Test func aBigModelGetsThePageInOnePieceASmallOneInSeveral() async throws {
         #expect(smallPieces > 1)
         let big = FakeModel("big", window: 32_768), small = FakeModel("small", window: 8_192)
         var unreachable = Set<String>()
-        let byBig = await DiscoverySteps.read(page, for: context, using: ResearchModelChain([big, small]), unreachable: &unreachable)
+        let byBig = try await DiscoverySteps.read(page, for: context, using: ResearchModelChain([big, small]), unreachable: &unreachable)
         #expect(byBig.modelID == "big")
         #expect(big.promptSizes.count == 1)
         #expect(small.promptSizes.isEmpty)
 
-        let bySmall = await DiscoverySteps.read(page, for: context, using: ResearchModelChain([small]), unreachable: &unreachable)
+        let bySmall = try await DiscoverySteps.read(page, for: context, using: ResearchModelChain([small]), unreachable: &unreachable)
         #expect(bySmall.chunksRead == smallPieces)
         #expect(small.promptSizes.allSatisfy { $0 < 8_192 * 3 })
     }
 
-    @Test func anUnreachableModelIsSkippedForTheRestOfTheRun() async {
+    @Test func anUnreachableModelIsSkippedForTheRestOfTheRun() async throws {
         let down = FakeModel("server", window: 32_768, failure: .unavailable("connection refused"))
         let small = FakeModel("device", window: 8_192)
         var unreachable = Set<String>()
-        let reading = await DiscoverySteps.read(page, for: context, using: ResearchModelChain([down, small]), unreachable: &unreachable)
+        let reading = try await DiscoverySteps.read(page, for: context, using: ResearchModelChain([down, small]), unreachable: &unreachable)
         #expect(reading.modelID == "device")
         #expect(reading.chunksRead == smallPieces)       // chunked again for the smaller model
         #expect(unreachable == ["server"])
     }
 
-    @Test func aBadReplyIsCountedNotFatal() async {
+    @Test func aBusyModelIsWaitedForNotReplaced() async {
+        let busy = FakeModel("server", window: 32_768, failure: .busy("studio is reserved; try again later (HTTP 503)"))
+        let small = FakeModel("device", window: 8_192)
+        var unreachable = Set<String>()
+        await #expect(throws: ResearchModelError.busy("studio is reserved; try again later (HTTP 503)")) {
+            _ = try await DiscoverySteps.read(page, for: context, using: ResearchModelChain([busy, small]), unreachable: &unreachable)
+        }
+        #expect(small.promptSizes.isEmpty)               // the lesser model wasn't used
+        #expect(unreachable.isEmpty)
+        // The same for any single request through a chain.
+        await #expect(throws: ResearchModelError.busy("studio is reserved; try again later (HTTP 503)")) {
+            _ = try await ResearchModelChain([busy, small]).respond(instructions: "", prompt: "", schema: JSONSchema(name: "x", root: JSONSchema.object([:])))
+        }
+    }
+
+    @Test func aBadReplyIsCountedNotFatal() async throws {
         let muddled = FakeModel("muddled", window: 8_192, failure: .invalidOutput("not JSON"))
         var unreachable = Set<String>()
-        let reading = await DiscoverySteps.read(page, for: context, using: ResearchModelChain([muddled]), unreachable: &unreachable)
+        let reading = try await DiscoverySteps.read(page, for: context, using: ResearchModelChain([muddled]), unreachable: &unreachable)
         #expect(reading.modelID == "muddled")
         #expect(reading.invalidReplies == smallPieces)
         #expect(reading.extractions.isEmpty)

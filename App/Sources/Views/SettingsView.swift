@@ -78,7 +78,7 @@ struct SettingsView: View {
             } header: {
                 Text("Which model does what")
             } footer: {
-                Text("Automatic tries Apple's models and your server in the order set below. A model that isn't set up yet is skipped. With the fallback off, research waits and tries again later; the activity and summary fall back to the app's own rules.")
+                Text("Automatic tries Apple's models and your server in the order set below. A model that isn't set up yet is skipped. With the fallback off, research waits and tries again later; the activity and summary fall back to the app's own rules. A model that answers but is busy is always waited for, never replaced.")
             }
 
             Section {

@@ -64,8 +64,18 @@ public enum DayWriter {
     """
 
 
-    public static func write(_ facts: DayFacts, using chain: ResearchModelChain) async -> DayWriting {
-        if let (data, modelID) = try? await chain.respond(instructions: instructions, prompt: facts.promptText, schema: schema),
+    /// Falls back to the template when no model can write. Throws only when the model is
+    /// busy (`ResearchModelError.busy`), so the caller can wait for it.
+    public static func write(_ facts: DayFacts, using chain: ResearchModelChain) async throws -> DayWriting {
+        let reply: (data: Data, modelID: String)?
+        do {
+            reply = try await chain.respond(instructions: instructions, prompt: facts.promptText, schema: schema)
+        } catch ResearchModelError.busy(let why) {
+            throw ResearchModelError.busy(why)
+        } catch {
+            reply = nil
+        }
+        if let (data, modelID) = reply,
            let raw = try? JSONDecoder().decode(Raw.self, from: data),
            !raw.title.isEmpty, case let summary = clean(raw.summary), !summary.isEmpty {
             return DayWriting(title: raw.title, summary: summary, prompts: Array(raw.prompts.prefix(3)), modelID: modelID)

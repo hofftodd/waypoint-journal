@@ -347,7 +347,7 @@ for candidate in candidates {
             // The writer only sees facts the user kept; keep them all, to see what it does with them.
             day.discoveredFacts = day.discoveredFacts.map { var f = $0; f.status = .accepted; return f }
             var writing: DayWriting?
-            result.writingSeconds = await seconds { writing = await DayWriter.write(DayFacts(day), using: chain) }
+            result.writingSeconds = await seconds { writing = try? await DayWriter.write(DayFacts(day), using: chain) }
             result.title = writing?.title
             result.summary = writing?.summary
             result.prompts = writing?.prompts

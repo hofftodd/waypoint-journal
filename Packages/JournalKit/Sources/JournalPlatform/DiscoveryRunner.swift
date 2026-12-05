@@ -69,6 +69,8 @@ public struct DiscoveryRunner {
             plan = try await DiscoverySteps.plan(context, using: chain)
         } catch is CancellationError {
             throw CancellationError()
+        } catch ResearchModelError.busy(let why) {
+            throw ResearchModelError.busy(why)      // wait for the model the user chose
         } catch {
             Self.log.info("research: no plan from a model (\(String(describing: error), privacy: .public)); searching for the day's place names")
             plan = DiscoverySteps.fallbackPlan(context)
@@ -150,7 +152,7 @@ public struct DiscoveryRunner {
                                               utmZone: TripCamps.utmZone(for: coordinate),
                                               northernHemisphere: coordinate.latitude >= 0)
             }
-            let reading = await DiscoverySteps.read(page, for: context, using: chain, unreachable: &unreachable)
+            let reading = try await DiscoverySteps.read(page, for: context, using: chain, unreachable: &unreachable)
             report.pages.append(page.title)
             report.readers.append(reading.modelID)
             report.chunksRead += reading.chunksRead

@@ -27,6 +27,12 @@ A chosen model goes first, with the on-device model behind it unless "If it can'
 reached, use the on-device model" is off; then research waits and retries, and the activity
 and summary fall back to the app's rules. A choice that isn't set up falls back to Automatic.
 
+**Busy is not unreachable.** A model that answers but turns the work away (ai-swap's 503
+while a benchmark holds the machine, a rate limit) throws `ResearchModelError.busy`. The
+chain doesn't move on to a lesser model: research and the summary wait and try again every
+ten minutes for as long as it takes, and the sidebar says the model is busy. Only a model
+that can't be reached at all falls back.
+
 **Test** buttons send one small request (`ModelCheck`) and show the result or the error.
 
 **Claude** is the only choice that costs money. Nothing goes to Anthropic unless the user

@@ -91,6 +91,9 @@ public enum ResearchModelError: Error, Equatable, Sendable {
     case quotaExceeded(resetAt: Date?)
     /// The reply wasn't JSON matching the schema.
     case invalidOutput(String)
+    /// The model is there but turning work away for now (a busy or reserved server, a rate
+    /// limit). Worth waiting for: the chain doesn't move on to a lesser model.
+    case busy(String)
 }
 
 /// One model the research pipeline and writer can use (docs/plan.md, Discovery → Models).
@@ -117,6 +120,9 @@ public struct ResearchModelChain: Sendable {
                 return (data, model.id)
             } catch is CancellationError {
                 throw CancellationError()
+            } catch ResearchModelError.busy(let why) {
+                // The model the user wants is busy, not gone: wait for it.
+                throw ResearchModelError.busy(why)
             } catch {
                 lastError = error
             }

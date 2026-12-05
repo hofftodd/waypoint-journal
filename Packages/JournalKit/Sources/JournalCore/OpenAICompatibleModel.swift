@@ -164,6 +164,11 @@ public struct OpenAICompatibleModel: ResearchModel {
             }
             return try Self.jsonObject(in: try Self.content(of: retry.body), schema: schema)
         }
+        // Busy or reserved (ai-swap answers 503 while a benchmark holds the machine), or rate
+        // limited: the server is fine, so this is worth waiting for.
+        if reply.status == 503 || reply.status == 429 {
+            throw ResearchModelError.busy(Self.failure(reply.status, reply.body))
+        }
         throw ResearchModelError.unavailable(Self.failure(reply.status, reply.body))
     }
 

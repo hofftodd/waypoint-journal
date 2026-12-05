@@ -181,8 +181,10 @@ public enum DiscoverySteps {
     /// on-device model in several (sizing every model's chunks for the smallest wasted the
     /// big ones). A model that can't be reached is added to `unreachable` and skipped for
     /// the rest of the run; the next model starts the page again with its own chunks.
+    /// Throws only when a model is busy (`ResearchModelError.busy`): the research should
+    /// wait for it rather than carry on with a lesser one.
     public static func read(_ page: SourceDocument, for context: DiscoveryContext, using chain: ResearchModelChain,
-                            maxChunks: Int = 4, unreachable: inout Set<String>) async -> PageReading {
+                            maxChunks: Int = 4, unreachable: inout Set<String>) async throws -> PageReading {
         for model in chain.models where !unreachable.contains(model.id) {
             guard let window = try? await model.contextTokens() else {
                 unreachable.insert(model.id)
@@ -199,6 +201,8 @@ public enum DiscoverySteps {
                 } catch ResearchModelError.invalidOutput {
                     reading.invalidReplies += 1
                     reading.chunksRead += 1
+                } catch ResearchModelError.busy(let why) {
+                    throw ResearchModelError.busy(why)
                 } catch {
                     gaveUp = true
                     break
