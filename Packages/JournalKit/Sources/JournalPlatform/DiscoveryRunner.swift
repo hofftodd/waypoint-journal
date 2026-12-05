@@ -30,7 +30,26 @@ public struct DiscoveryRunner {
         return (day.overnight?.confidence ?? .unknown) < .researched
     }
 
-    public func run(for day: JournalDay, at coordinate: Coordinate) async throws {
+    /// What a run did, for the log and for comparing models (`journal-eval`).
+    public struct Report: Sendable {
+        public var queries: [String] = []
+        public var pages: [String] = []
+        /// Model that read each page (nil when none could).
+        public var readers: [String?] = []
+        public var chunksRead = 0
+        public var invalidReplies = 0
+        /// Facts the models proposed, and how many passed the quote check.
+        public var proposed = 0
+        public var verified = 0
+        /// Verified facts that named a field but didn't fit it (a sentence for a number).
+        public var misfits = 0
+        public var camps = 0
+        public init() {}
+    }
+
+    @discardableResult
+    public func run(for day: JournalDay, at coordinate: Coordinate) async throws -> Report {
+        var report = Report()
         // 2. Gather
         let features = (try? await overpass.features(near: coordinate, within: 5000)) ?? []
         let specs = ActivityCatalog.fields(for: day.activity)
@@ -44,6 +63,7 @@ public struct DiscoveryRunner {
 
         // 3. Plan, then search
         let plan = try await DiscoverySteps.plan(context, using: chain)
+        report.queries = plan.queries
         // Pages known to be about here: within 10 km, or linked from a nearby map feature.
         var results: [SearchResult] = (try? await wikipedia.nearby(coordinate, radiusMetres: 10000, limit: 3)) ?? []
         let linked = features.compactMap(\.wikipedia).filter { $0.hasPrefix("en:") }.map { String($0.dropFirst(3)) }
@@ -69,10 +89,10 @@ public struct DiscoveryRunner {
         let pages = results.filter { seen.insert($0.title.lowercased()).inserted }.prefix(maxPages)
 
         // 4–6. Fetch, extract, verify
-        let contextTokens = await chain.contextTokens()
         var facts: [DiscoveredFact] = []
         var camps: [CampListing] = []
         var extraFields: [SuggestedField] = []
+        var unreachable = Set<String>()
         for result in pages {
             guard let page = await fetch(result) else { continue }
             if context.lookingForCamps {
@@ -81,17 +101,28 @@ public struct DiscoveryRunner {
                                               utmZone: TripCamps.utmZone(for: coordinate),
                                               northernHemisphere: coordinate.latitude >= 0)
             }
-            for chunk in DiscoverySteps.chunks(of: page.text, contextTokens: contextTokens).prefix(4) {
-                guard let extraction = try? await DiscoverySteps.extract(context, chunk: chunk, from: page, using: chain) else { continue }
+            let reading = await DiscoverySteps.read(page, for: context, using: chain, unreachable: &unreachable)
+            report.pages.append(page.title)
+            report.readers.append(reading.modelID)
+            report.chunksRead += reading.chunksRead
+            report.invalidReplies += reading.invalidReplies
+            for extraction in reading.extractions {
+                report.proposed += extraction.facts.count
                 for candidate in extraction.facts {
                     if case .success(let fact) = FactVerifier.verify(candidate, page: page, day: day.interval, timeZone: day.timeZone) {
                         facts.append(fact)
+                        report.verified += 1
+                        if let id = fact.fieldID, let spec = specs.first(where: { $0.id == id }), FactFit.value(fact, for: spec) == nil {
+                            report.misfits += 1
+                        }
                     }
                 }
                 camps += extraction.camps.filter { FactVerifier.verify($0, page: page) }
                 extraFields += extraction.suggestedFields
             }
         }
+        report.camps = camps.count
+        Self.log.info("research: \(report.pages.count) pages, \(report.proposed) facts proposed, \(report.verified) verified, \(report.misfits) misfits, read by \(Set(report.readers.compactMap { $0 }).sorted().joined(separator: ", "), privacy: .public)")
 
         // 7–8. Merge and apply
         apply(facts: facts, fields: extraFields, to: day)
@@ -104,6 +135,7 @@ public struct DiscoveryRunner {
                 applyCamps(camps, to: day)
             }
         }
+        return report
     }
 
     /// Wikipedia and Wikivoyage pages come from their APIs as plain text; anything else is

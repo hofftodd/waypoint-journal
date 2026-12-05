@@ -124,7 +124,8 @@ public struct ResearchModelChain: Sendable {
         throw lastError ?? ResearchModelError.unavailable("no models configured")
     }
 
-    /// The smallest context among models, so a chunk fits whichever model answers.
+    /// The smallest context among models: a size that fits whichever model answers. Page
+    /// reading doesn't use it (`DiscoverySteps.read` sizes chunks per model).
     public func contextTokens() async -> Int {
         var smallest = Int.max
         for model in models {

@@ -286,7 +286,7 @@ public extension ProviderRegistry {
     }
 }
 
-extension DayFacts {
+public extension DayFacts {
     /// What the writer may see of a day: never the entry, never photos.
     @MainActor
     init(_ day: JournalDay) {

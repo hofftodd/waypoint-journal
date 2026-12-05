@@ -155,6 +155,53 @@ public enum DiscoverySteps {
         )
     }
 
+    // MARK: 2b. Extract from a whole page
+
+    /// What reading one page gave, and which model read it.
+    public struct PageReading: Sendable {
+        public var extractions: [Extraction] = []
+        /// The model that read the page; nil when none could.
+        public var modelID: String?
+        public var chunksRead = 0
+        /// Chunks whose reply wasn't the JSON asked for.
+        public var invalidReplies = 0
+    }
+
+    /// Reads a page with the first model in `chain` that works, cutting the text to that
+    /// model's own context window: a 32K model gets the page in a piece or two, the 8K
+    /// on-device model in several (sizing every model's chunks for the smallest wasted the
+    /// big ones). A model that can't be reached is added to `unreachable` and skipped for
+    /// the rest of the run; the next model starts the page again with its own chunks.
+    public static func read(_ page: SourceDocument, for context: DiscoveryContext, using chain: ResearchModelChain,
+                            maxChunks: Int = 4, unreachable: inout Set<String>) async -> PageReading {
+        for model in chain.models where !unreachable.contains(model.id) {
+            guard let window = try? await model.contextTokens() else {
+                unreachable.insert(model.id)
+                continue
+            }
+            var reading = PageReading(modelID: model.id)
+            var gaveUp = false
+            for chunk in chunks(of: page.text, contextTokens: window).prefix(maxChunks) {
+                do {
+                    reading.extractions.append(try await extract(context, chunk: chunk, from: page, using: ResearchModelChain([model])))
+                    reading.chunksRead += 1
+                } catch is CancellationError {
+                    return reading
+                } catch ResearchModelError.invalidOutput {
+                    reading.invalidReplies += 1
+                    reading.chunksRead += 1
+                } catch {
+                    gaveUp = true
+                    break
+                }
+            }
+            // It answered for some of the page: keep that rather than start again.
+            if !gaveUp || reading.chunksRead > 0 { return reading }
+            unreachable.insert(model.id)
+        }
+        return PageReading()
+    }
+
     /// Split page text into chunks that fit the model: about 3 characters per token, leaving
     /// room for the prompt and the answer.
     public static func chunks(of text: String, contextTokens: Int) -> [String] {
