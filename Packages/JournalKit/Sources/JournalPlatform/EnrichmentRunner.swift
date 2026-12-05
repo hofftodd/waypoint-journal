@@ -46,8 +46,8 @@ public final class EnrichmentRunner {
         let context = container.mainContext
         let dayID = day.id
         let existing = (try? context.fetch(FetchDescriptor<EnrichmentTask>(predicate: #Predicate { $0.dayID == dayID }))) ?? []
-        var kinds: [EnrichmentKind] = [.weather, .summary]
-        if IntelligenceSettings.load().discovery != .off { kinds.append(.discovery) }
+        // In the order they run: the summary and research wait for what's before them.
+        var kinds: [EnrichmentKind] = [.weather]
         switch day.activity {
         case .fishing, .rafting: kinds.append(.water)
         case .skiing: kinds.append(.snow)
@@ -55,6 +55,8 @@ public final class EnrichmentRunner {
         }
         // The trail a hike or ride followed, once there's a track to match against the map.
         if [.hiking, .biking].contains(day.activity), (day.trackSummary?.simplifiedPath.count ?? 0) >= 2 { kinds.append(.trail) }
+        kinds.append(.summary)
+        if IntelligenceSettings.load().discovery != .off { kinds.append(.discovery) }
         for kind in kinds where !existing.contains(where: { $0.kind == kind }) && !day.ranOnCurrentBasis(kind.rawValue) {
             context.insert(EnrichmentTask(kind: kind, dayID: day.id, coordinate: coordinate, interval: day.interval))
         }
