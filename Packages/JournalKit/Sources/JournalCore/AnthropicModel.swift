@@ -46,6 +46,10 @@ public struct AnthropicModel: ResearchModel {
     public var apiKey: String
     /// Left nil, the model's own default applies (medium on Haiku 5.5).
     public var effort: String?
+    /// Ask the API to re-run a request its safety classifiers decline on the fallback model
+    /// Anthropic recommends (`fallbacks: "default"`). For models that have server-side
+    /// fallback (Sonnet 5.5, Opus); Haiku 5.5 has none.
+    public var serverFallback = false
     public var poster: any HTTPPoster
     /// Called with each reply's token counts, for showing what it cost.
     public var onUsage: (@Sendable (ModelUsage) -> Void)?
@@ -67,14 +71,19 @@ public struct AnthropicModel: ResearchModel {
             "format": .object(["type": .string("json_schema"), "schema": Self.supported(schema.root)]),
         ]
         if let effort { outputConfig["effort"] = .string(effort) }
-        let body = try JSONEncoder().encode(JSONValue.object([
+        var request: [String: JSONValue] = [
             "model": .string(model),
             "max_tokens": .number(16_000),
             "system": .string(instructions),
             "messages": .array([.object(["role": .string("user"), "content": .string(prompt)])]),
             "output_config": .object(outputConfig),
-        ]))
-        let headers = ["content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2026-10-21"]
+        ]
+        var headers = ["content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2026-10-21"]
+        if serverFallback {
+            request["fallbacks"] = .string("default")
+            headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
+        }
+        let body = try JSONEncoder().encode(JSONValue.object(request))
         let url = URL(string: "https://api.anthropic.com/v1/messages")!
 
         var reply: (status: Int, body: Data) = (0, Data())
