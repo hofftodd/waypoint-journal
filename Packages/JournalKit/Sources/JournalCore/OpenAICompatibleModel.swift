@@ -160,11 +160,26 @@ public struct OpenAICompatibleModel: ResearchModel {
             )
             guard let retry else { throw ResearchModelError.unavailable("no answer from \(url.absoluteString)") }
             guard (200..<300).contains(retry.status) else {
-                throw ResearchModelError.unavailable("HTTP \(retry.status)")
+                throw ResearchModelError.unavailable(Self.failure(retry.status, retry.body))
             }
             return try Self.jsonObject(in: try Self.content(of: retry.body), schema: schema)
         }
-        throw ResearchModelError.unavailable("HTTP \(reply.status)")
+        throw ResearchModelError.unavailable(Self.failure(reply.status, reply.body))
+    }
+
+    /// What went wrong, in the server's own words when it gives any: "studio is reserved by
+    /// a benchmark run; try again later (HTTP 503)" says what to do, "HTTP 503" doesn't.
+    static func failure(_ status: Int, _ body: Data) -> String {
+        struct Reply: Decodable {
+            struct Detail: Decodable { var message: String? }
+            var error: Detail?
+            var message: String?
+        }
+        struct Plain: Decodable { var error: String? }
+        let said = (try? JSONDecoder().decode(Reply.self, from: body)).flatMap { $0.error?.message ?? $0.message }
+            ?? (try? JSONDecoder().decode(Plain.self, from: body))?.error
+        guard let said = said?.trimmingCharacters(in: .whitespacesAndNewlines), !said.isEmpty else { return "HTTP \(status)" }
+        return "\(said.prefix(300)) (HTTP \(status))"
     }
 
     private static func rejectsResponseFormat(_ body: Data) -> Bool {

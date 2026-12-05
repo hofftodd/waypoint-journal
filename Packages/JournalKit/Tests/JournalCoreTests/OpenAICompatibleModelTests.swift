@@ -107,7 +107,7 @@ struct OpenAICompatibleModelTests {
             _ = try await model(poster).respond(instructions: "i", prompt: "p", schema: schema)
             Issue.record("expected .unavailable")
         } catch {
-            #expect(unavailableReason(error) == "HTTP 500")
+            #expect(unavailableReason(error) == "boom (HTTP 500)")
         }
     }
 
@@ -239,6 +239,14 @@ private extension JSONValue {
 }
 
 struct ServerAddressTests {
+    @Test func aRefusalIsReportedInTheServersWords() {
+        let busy = Data(#"{"error":{"message":"studio is reserved by a benchmark run since 11:16; try again later","type":"api_error"}}"#.utf8)
+        #expect(OpenAICompatibleModel.failure(503, busy) == "studio is reserved by a benchmark run since 11:16; try again later (HTTP 503)")
+        #expect(OpenAICompatibleModel.failure(404, Data(#"{"error":"model not found"}"#.utf8)) == "model not found (HTTP 404)")
+        #expect(OpenAICompatibleModel.failure(502, Data("<html>Bad Gateway</html>".utf8)) == "HTTP 502")
+        #expect(OpenAICompatibleModel.failure(500, Data()) == "HTTP 500")
+    }
+
     @Test func addressesAreTakenAsTyped() {
         #expect(OpenAICompatibleModel.baseURL(from: "studio.example.ts.net:8080")?.absoluteString == "http://studio.example.ts.net:8080")
         #expect(OpenAICompatibleModel.baseURL(from: " http://studio.local:8080/ ")?.absoluteString == "http://studio.local:8080")
