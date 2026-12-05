@@ -54,7 +54,7 @@ swift run journal-eval \
   --real-days 3 --out ~/Desktop/journal-models.md
 ```
 
-- `--model`: `apple.device`, `apple.pcc`, `NAME@http://host:port` for a server, `haiku`, or `sonnet` (Claude Sonnet 5.5)
+- `--model`: `apple.device`, `apple.pcc`, `NAME@http://host:port` for a server, `haiku`, `sonnet` (Claude Sonnet 5.5) or `opus` (Claude Opus 5.5)
   (Claude Haiku 5.5, optionally `haiku@low`, `@medium`, `@high` for its effort setting).
   Haiku is there to compare against and to cost; the app itself never calls Anthropic.
 - Keys come from the environment (`JOURNAL_EVAL_API_KEY` for a server, `ANTHROPIC_API_KEY`

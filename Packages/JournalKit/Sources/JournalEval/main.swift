@@ -116,7 +116,7 @@ while !arguments.isEmpty {
     default:
         print("""
         usage: journal-eval --model <spec> [--model <spec> …] [--out report.md]
-          <spec>        apple.device | apple.pcc | haiku | sonnet (each optionally @low, @medium or @high) | NAME@http://host:port (an OpenAI-compatible server)
+          <spec>        apple.device | apple.pcc | haiku | sonnet | opus (each optionally @low, @medium or @high) | NAME@http://host:port (an OpenAI-compatible server)
                         Keys come from the keychain: services journal-eval-anthropic and journal-eval-server.
           --real-days N also use the N most recent days of the journal on this Mac (read only)
           --only STEP   activity | research | writing (repeatable; default all)
@@ -134,26 +134,29 @@ var meters: [String: (meter: UsageMeter, price: ModelPrice)] = [:]
 
 @MainActor func model(for spec: String) -> any ResearchModel {
     switch spec {
-    case let claude where claude.hasPrefix("haiku") || claude.hasPrefix("sonnet"):
+    case let claude where ["haiku", "sonnet", "opus"].contains(where: { claude.hasPrefix($0) }):
         guard let key = secret(environment: "ANTHROPIC_API_KEY", keychainService: "journal-eval-anthropic") else {
             print("""
             No Anthropic API key. Put one in the keychain (it asks for the key without showing it):
               security add-generic-password -U -a "$USER" -s journal-eval-anthropic -w
             """); exit(2)
         }
+        // Model id and dollars per million tokens (input, output).
+        let known: [String: (id: String, price: ModelPrice)] = [
+            "haiku": (AnthropicModel.haikuID, AnthropicModel.haikuPrice),
+            "sonnet": ("claude-sonnet-5-5", ModelPrice(input: 2.00, output: 10.00)),
+            "opus": ("claude-opus-5-5", ModelPrice(input: 4.00, output: 20.00)),
+        ]
         let parts = claude.split(separator: "@").map(String.init)
-        let isSonnet = parts[0] == "sonnet"
-        guard parts[0] == "haiku" || isSonnet, parts.count == 1 || ["low", "medium", "high"].contains(parts[1]) else {
-            print("Can't read model \(spec): expected haiku or sonnet, optionally @low, @medium or @high"); exit(2)
+        guard let chosen = known[parts[0]], parts.count == 1 || ["low", "medium", "high"].contains(parts[1]) else {
+            print("Can't read model \(spec): expected haiku, sonnet or opus, optionally @low, @medium or @high"); exit(2)
         }
-        // Dollars per million tokens (Claude Sonnet 5.5: $2 in, $10 out).
-        let price = isSonnet ? ModelPrice(input: 2.00, output: 10.00) : AnthropicModel.haikuPrice
         let meter = UsageMeter()
-        var model = AnthropicModel(model: isSonnet ? "claude-sonnet-5-5" : AnthropicModel.haikuID, apiKey: key,
-                                   effort: parts.count > 1 ? parts[1] : nil, onUsage: { meter.add($0) })
-        // Sonnet can decline a request; have the API retry a declined one on its fallback model.
-        model.serverFallback = isSonnet
-        meters[model.id] = (meter, price)
+        var model = AnthropicModel(model: chosen.id, apiKey: key, effort: parts.count > 1 ? parts[1] : nil, onUsage: { meter.add($0) })
+        // Sonnet and Opus can decline a request; have the API retry a declined one on its
+        // fallback model. Haiku has no server-side fallback.
+        model.serverFallback = parts[0] != "haiku"
+        meters[model.id] = (meter, chosen.price)
         return model
     case "apple.device": return AppleResearchModel(.onDevice)
     case "apple.pcc": return AppleResearchModel(.privateCloudCompute)
