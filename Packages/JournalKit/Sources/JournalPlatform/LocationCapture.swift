@@ -218,6 +218,7 @@ public enum DayStore {
         if let existing = existingDay(for: date, in: context) { return existing }
         let day = JournalDay(date: date)
         context.insert(day)
+        MadeDays.add(date)
         let roots = (try? context.fetch(FetchDescriptor<Trip>(predicate: #Predicate { $0.parent == nil }))) ?? []
         day.fileIntoTrip(from: roots)
         return day

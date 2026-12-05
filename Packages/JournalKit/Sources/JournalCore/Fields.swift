@@ -25,6 +25,8 @@ public enum FieldSource: String, Codable, Hashable, Sendable {
     case newSnow24h, snowDepth, snowStation
     // places and track
     case primaryPlace, placesVisited, foodPlaces
+    /// The mapped trail or route the day's track followed (`TrailMatcher`); the main place until that's known.
+    case trailName
     // pins dropped during the day; overnight stops proposed as campsites
     case waypoints, overnightStop
     case trackDistance, elevationGain, movingTime, highPoint, skiRuns, skiVertical, maxSpeed, averageSpeed, drivingTime

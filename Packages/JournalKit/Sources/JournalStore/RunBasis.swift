@@ -17,12 +17,19 @@ public extension JournalDay {
         case EnrichmentKind.weather.rawValue: [place, over]
         case EnrichmentKind.water.rawValue, EnrichmentKind.snow.rawValue: [place, activity.rawValue, over]
         case EnrichmentKind.discovery.rawValue: [place, activity.rawValue, hasTrack]
+        case EnrichmentKind.trail.rawValue: [activity.rawValue, track]
         case "activity": [place, track, "\(sortedVisits.count) stops", over]
         default:   // the summary: everything it writes from
             [place, activity.rawValue, track, "\(sortedVisits.count) stops",
-             overnight?.waypoint.name ?? "-", conditions.weather == nil ? "no weather" : "weather", over]
+             overnight?.waypoint.name ?? "-", conditions.weather == nil ? "no weather" : "weather", trailName ?? "-", over]
         }
         return parts.joined(separator: " · ")
+    }
+
+    /// The trail or route the app or the user put in the activity's trail field.
+    var trailName: String? {
+        ActivityCatalog.fields(for: activity).first { $0.source == .trailName }
+            .flatMap { spec in if case .text(let t) = fields[spec.id], !t.isEmpty { t } else { nil } }
     }
 
     /// Whether the automatic run `name` has nothing new to work from.

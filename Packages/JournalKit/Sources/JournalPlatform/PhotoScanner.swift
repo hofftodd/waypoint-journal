@@ -100,8 +100,9 @@ public actor PhotoScanner {
             var resumed = false
             PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: edge, height: edge),
                                                   contentMode: .aspectFit, options: options) { image, info in
+                // Exactly once, whatever comes back. A photo that's only in iCloud arrives as
+                // "degraded, no image" with nothing after it; waiting for more hung the draft.
                 guard !resumed else { return }
-                if (info?[PHImageResultIsDegradedKey] as? Bool) == true, image == nil { return }
                 resumed = true
                 #if os(macOS)
                 continuation.resume(returning: image?.cgImage(forProposedRect: nil, context: nil, hints: nil))

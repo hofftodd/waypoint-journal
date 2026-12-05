@@ -350,15 +350,63 @@ The collected facts serve the user's own writing; they never replace it.
 
 ### Which days get an entry
 
-A quiet day at home gets no entry; the user can always add one (+, ⌘N). `DayGate` makes a
-day on its own only when `DayWorthiness` gives a reason: the date is inside a trip; a Health
-workout of 20 min or more; the day went 5 km or more from home; a 20-minute stop that isn't
-home or a routine place; or 3+ photos taken over 1 km from home. Home is where the phone
-spends most nights (`HomeEstimate`, at least 3 of the last 30 and half of them), worked out
-on the device. Routine places (work, the gym) are stops on 4+ days of the last 3 weeks.
-Stops are logged on the device (30 days) whether or not there's a day, and copied onto a day
-when one is made. The Mac makes no days on its own. The default activity is **Home**;
-**Travel** is the fallback for a day 5 km or more from home.
+The journal is for days away from the day-to-day. Home, work and errands get no entry; the
+user can always add one (+, ⌘N). `DayGate` gathers a day's evidence and `DayWorthiness`
+gives one of three verdicts:
+
+| Verdict | When |
+|---|---|
+| **Entry** | The date is inside a trip; a Health workout of 20 min or more of a kind the journal has (hike, ride, ski, paddle, fishing); the night was spent 5 km or more from home; or the day went 80 km or more from home |
+| **Ask** | A stop of an hour or more, or 5+ photos, further from home than a day out starts, at a place that isn't routine |
+| **Nothing** | Everything else |
+
+- **Home** is where the phone spends most nights (`HomeEstimate`: at least 3 of the last 30
+  and half of them), worked out on the device.
+- **Routine places** (work, the gym) are stops on 4+ days of the last 3 weeks, plus every
+  place the user answered "Not a trip" about. Nothing at a routine place counts.
+- **A day out starts** at 15 km from home, or half as far again as the user's usual reach
+  if that's more (`HomeEstimate.usualReach`: the median, over the last 3 weeks, of each
+  day's furthest stop). Someone who commutes 22 km isn't asked about anything inside 33 km.
+- **Asking**: a doubtful day gets no entry. It's a `DayCandidate` (device-only, 30 days)
+  shown under **Needs you**: "Thu, Dec 4: a day out? You spent a while 45 km from home,
+  near Maupin." *Add It to the Journal* makes and drafts the entry; *Not a Trip* dismisses
+  the date and makes the place routine.
+- **Confirming the activity**: when the app chose a day's activity (not the user, and not
+  the trip's), Needs you asks: "Did you go hiking? 8.1 km on Deschutes River Trail, from
+  Benham Falls to Dillon Falls." *Yes* makes it the user's choice; the app's next-best
+  guesses are one tap each. The 8 am notification carries the first open question.
+- **Missed days** (`DayGate.backfill`, at launch and when a trip's dates change): every
+  date of the last 30 days not yet decided, and every past date inside a trip (up to 90
+  days back), is put through the same verdict, and new entries are drafted. So a week on a
+  river with the app closed gets its days, and so does a trip set up afterwards. The first
+  run looks back one week only.
+- **Deleted elsewhere**: the phone remembers the dates it made entries for (`MadeDays`). An
+  entry that's gone without the phone deleting it was deleted on another device, and isn't
+  made again.
+- Stops are logged on the device (30 days) whether or not there's a day, and copied onto a
+  day when one is made. The Mac makes no days on its own. The default activity is
+  **Home**; **Travel** is the fallback for a day 5 km or more from home.
+- **What's kept on the device**: background fixes for 60 days, recorded tracks (the app's
+  and the watch's) for a year (`DeviceData.pruneLocationSamples`). Each day's own track
+  summary and path are on the day and aren't pruned.
+
+### Trails
+
+For a hike or a ride with a track, the `trail` lookup asks Overpass for named paths and
+walking or cycling routes within 60 m of the track (`OverpassProvider.trails(along:)`, lines
+clipped to the track's surroundings), and `TrailMatcher` scores each by the share of the
+track within 60 m of it. A trail covering a quarter or more is a match; the best one (two,
+when the day was split) fills the activity's trail field (`FieldSource.trailName`:
+hiking's Trail, biking's Route). Until then that field holds the day's main place. Research
+never fills it.
+
+### Two entries for a date
+
+The phone can make an entry on its own while the Mac's New Day makes another. At launch
+`DayDuplicates.merge` folds entries the user hasn't touched into the one to keep (one with
+the user's work first, then the older), moving their stops over. Entries with the user's
+writing, picks, typed values, added photos or confirmed night are never removed.
+
 
 - Always: `CLLocationManager` visit monitoring + significant-change updates → `LocationSample`
   and `PlaceVisit`. Low battery cost; needs "Always" authorization, asked for after the user
@@ -411,7 +459,8 @@ changes:
 | Weather | the day moves (~1 km), or the day ends (a forecast becomes the record) |
 | Water, snow | the day moves, the activity changes, or the day ends |
 | Research | the day moves, the activity changes, or a track arrives (a watch workout) |
-| Summary | any of those, the track's length (whole km), the stops, the night, weather arriving |
+| Trail | the activity changes, or the track's length (whole km) |
+| Summary | any of those, the track's length (whole km), the stops, the night, weather or the trail arriving |
 | Activity | the day moves, the track, the stops, or the day ends |
 
 The record is synced, so the Mac doesn't redo what the phone did. Update with AI and setting

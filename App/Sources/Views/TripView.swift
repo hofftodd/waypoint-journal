@@ -9,6 +9,8 @@ struct TripView: View {
     @Bindable var trip: Trip
     let select: (SidebarItem) -> Void
     @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var model
+    @State private var fillTask: Task<Void, Never>?
 
     var body: some View {
         Form {
@@ -79,11 +81,25 @@ struct TripView: View {
         }
         .formStyle(.grouped)
         // New dates pull in the days already written for them.
-        .onChange(of: trip.startDate) { Trip.fileDays(in: context) }
-        .onChange(of: trip.endDate) { Trip.fileDays(in: context) }
+        .onChange(of: trip.startDate) { datesChanged() }
+        .onChange(of: trip.endDate) { datesChanged() }
         .navigationTitle(trip.name)
         .toolbar {
             NavigationLink { ReadingView(scope: .trip(trip)) } label: { Label("Read", systemImage: "book") }
+        }
+    }
+
+    /// New dates pull in the days already written for them, and past dates with no entry
+    /// get one drafted from what the phone recorded (a trip set up afterwards).
+    private func datesChanged() {
+        Trip.fileDays(in: context)
+        fillTask?.cancel()
+        fillTask = Task {
+            // The pickers fire for every step through the calendar; wait for them to settle.
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            await model.fillMissedDays()
+            Trip.fileDays(in: context)
         }
     }
 }

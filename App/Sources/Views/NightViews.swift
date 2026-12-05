@@ -123,30 +123,3 @@ struct NightSheet: View {
         }
     }
 }
-
-/// Nights that need the user: unnamed, or a researched match to confirm.
-struct NeedsYouView: View {
-    @Query(sort: \JournalDay.date, order: .reverse) private var days: [JournalDay]
-    let select: (SidebarItem) -> Void
-
-    static func needsYou(_ day: JournalDay) -> Bool {
-        guard let stay = day.overnight else { return false }
-        return stay.needsUser || stay.needsConfirmation
-    }
-
-    var body: some View {
-        let pending = days.filter(Self.needsYou)
-        if !pending.isEmpty {
-            Section {
-                ForEach(pending) { day in
-                    Button { select(.day(day.id)) } label: {
-                        Label("\(day.date.formatted(.dateTime.month().day())): \(day.overnight?.needsConfirmation == true ? "is this where you stayed?" : "where did you stay?")",
-                              systemImage: "tent")
-                    }
-                }
-            } header: {
-                Label("Needs you · \(pending.count)", systemImage: "exclamationmark.circle")
-            }
-        }
-    }
-}

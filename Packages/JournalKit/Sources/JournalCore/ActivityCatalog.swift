@@ -61,7 +61,7 @@ public enum ActivityCatalog {
             ]
         case .hiking:
             return [
-                FieldSpec("hiking.trail", "Trail", .text, source: .primaryPlace, section: "Trail"),
+                FieldSpec("hiking.trail", "Trail", .text, source: .trailName, section: "Trail"),
                 FieldSpec("hiking.distance", "Distance", .number(.distance), source: .trackDistance, section: "Trail"),
                 FieldSpec("hiking.elevationGain", "Elevation gain", .number(.elevation), source: .elevationGain, section: "Trail"),
                 FieldSpec("hiking.highPoint", "High point", .number(.elevation), source: .highPoint, section: "Trail"),
@@ -75,7 +75,7 @@ public enum ActivityCatalog {
             ]
         case .biking:
             return [
-                FieldSpec("biking.route", "Route", .text, source: .primaryPlace, section: "Ride"),
+                FieldSpec("biking.route", "Route", .text, source: .trailName, section: "Ride"),
                 FieldSpec("biking.bike", "Bike", .choice(["Road", "Gravel", "Mountain", "E-bike", "Touring", "Hybrid"]), section: "Ride"),
                 FieldSpec("biking.surface", "Surface", .choice(["Paved", "Gravel", "Singletrack", "Mixed"]), section: "Ride"),
                 FieldSpec("biking.distance", "Distance", .number(.distance), source: .trackDistance, section: "Ride"),

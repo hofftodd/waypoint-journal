@@ -16,6 +16,7 @@ public final class EnrichmentRunner {
     @ObservationIgnored private let registry: ProviderRegistry
     @ObservationIgnored private let weather = WeatherProvider()
     @ObservationIgnored private let openMeteo = OpenMeteoWeather(http: URLSessionHTTPClient())
+    @ObservationIgnored private let overpass = OverpassProvider(http: URLSessionHTTPClient())
     @ObservationIgnored private let monitor = NWPathMonitor()
     /// Shown in the sidebar status line.
     public private(set) var isOnline = false
@@ -52,6 +53,8 @@ public final class EnrichmentRunner {
         case .skiing: kinds.append(.snow)
         default: break
         }
+        // The trail a hike or ride followed, once there's a track to match against the map.
+        if [.hiking, .biking].contains(day.activity), (day.trackSummary?.simplifiedPath.count ?? 0) >= 2 { kinds.append(.trail) }
         for kind in kinds where !existing.contains(where: { $0.kind == kind }) && !day.ranOnCurrentBasis(kind.rawValue) {
             context.insert(EnrichmentTask(kind: kind, dayID: day.id, coordinate: coordinate, interval: day.interval))
         }
@@ -173,6 +176,14 @@ public final class EnrichmentRunner {
                 day.conditions = c
                 apply(report, to: day)
             }
+        case .trail:
+            guard let path = day.trackSummary?.simplifiedPath, path.count >= 2 else { return }
+            let trails = try await overpass.trails(along: path)
+            let matches = TrailMatcher.match(track: path, trails: trails)
+            Self.log.info("trail: \(trails.count) mapped nearby, \(matches.count) followed")
+            if let name = TrailMatcher.description(matches) {
+                fill(day) { $0 == .trailName ? .text(name) : nil }
+            }
         case .placeName:
             guard let visit = day.sortedVisits.first(where: { $0.id == task.targetID }) else { return }
             let location = CLLocation(latitude: visit.latitude, longitude: visit.longitude)
@@ -188,7 +199,7 @@ public final class EnrichmentRunner {
             let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
             // Wait for the weather only while it hasn't failed; a failing lookup retries for hours.
-            if pending.contains(where: { $0.kind == .weather && $0.attempts == 0 }) { throw DeferredTask() }
+            if pending.contains(where: { [.weather, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
             let writing = await DayWriter.write(DayFacts(day), using: IntelligenceSettings.load().modelChain())
             day.suggestTitle(writing.title)
             day.summary = writing.summary
@@ -204,7 +215,7 @@ public final class EnrichmentRunner {
             let dayID = day.id
             let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
-            if pending.contains(where: { [.weather, .water, .snow, .placeName].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
+            if pending.contains(where: { [.weather, .water, .snow, .placeName, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
             try await DiscoveryRunner(chain: settings.modelChain()).run(for: day, at: task.coordinate)
         }
     }

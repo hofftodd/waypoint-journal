@@ -92,6 +92,16 @@ public final class JournalDay {
         touch()
     }
 
+    /// Whether the user should be asked if the app's choice is right (docs/plan.md, Asking).
+    /// Not when they picked it, nor when it's the activity of the trip the day is in.
+    public var needsActivityConfirmation: Bool {
+        guard let source = activitySource, source != .user else { return false }
+        return trip?.path.reversed().compactMap(\.activity).first != activity
+    }
+
+    /// "Yes, that's what I did": the app's choice becomes the user's.
+    public func confirmActivity() { chooseActivity(activity) }
+
     /// A choice from the model or rules; ignored once the user has picked.
     public func suggestActivity(_ kind: ActivityKind, source: ActivitySource, reason: String?) {
         guard activitySource != .user else { return }

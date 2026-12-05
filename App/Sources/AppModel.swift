@@ -20,6 +20,7 @@ final class AppModel {
     /// False when iCloud wasn't available at launch and the journal is on this device only.
     let syncEnabled: Bool
     let sync = SyncMonitor()
+    @ObservationIgnored private var fillingMissedDays = false
     /// Set by the welcome screen; nothing asks for a permission before it.
     var onboarded = UserDefaults.standard.bool(forKey: "onboardingDone") {
         didSet { UserDefaults.standard.set(onboarded, forKey: "onboardingDone") }
@@ -40,6 +41,8 @@ final class AppModel {
         let settings = IntelligenceSettings.load()
         capture.apply(settings.capture)
         recorder.stopAtBattery = settings.stopRecordingAtBattery
+        DeviceData.pruneLocationSamples(in: container.mainContext)
+        DayDuplicates.merge(in: container.mainContext)
         queueRecentDays()
         Task {
             await HealthWorkouts.requestAuthorization()   // asks once; silent after that
@@ -64,6 +67,25 @@ final class AppModel {
             let date = Calendar.current.date(byAdding: .day, value: offset, to: .now)!
             if let day = await DayGate.day(for: date, full: true, in: container.mainContext) { await builder.build(day) }
         }
+        await fillMissedDays()
+    }
+
+    /// Entries for days that were missed (the app closed for a week on a river) and for past
+    /// dates inside a trip (one set up afterwards), each drafted (docs/plan.md, Which days
+    /// get an entry). Called at launch and when a trip's dates change.
+    func fillMissedDays() async {
+        guard !fillingMissedDays else { return }
+        fillingMissedDays = true
+        defer { fillingMissedDays = false }
+        let builder = DraftBuilder(container: container, enrichment: enrichment)
+        for day in await DayGate.backfill(in: container.mainContext) { await builder.build(day) }
+        await DayQuestions.shared.namePlaces()
+    }
+
+    /// Drafts a day the user just said yes to.
+    func draft(_ day: JournalDay) async {
+        await DraftBuilder(container: container, enrichment: enrichment).build(day, force: true)
+        await enrichment.runDue()
     }
 
     // MARK: Morning prompt (docs/plan.md, Nights → Ask)
@@ -73,15 +95,27 @@ final class AppModel {
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
         center.removePendingNotificationRequests(withIdentifiers: ["night-prompt"])
         let since = Calendar.current.date(byAdding: .day, value: -14, to: .now)!
-        let days = (try? container.mainContext.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= since }))) ?? []
-        let pending = days.filter { ($0.overnight?.needsUser ?? false) || ($0.overnight?.needsConfirmation ?? false) }
-        guard !pending.isEmpty else { return }
+        let days = (try? container.mainContext.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= since },
+                                                                                  sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
+        let nights = days.filter(NeedsYouView.needsNight)
+        let activities = days.filter(NeedsYouView.needsActivity)
+        let candidates = DayQuestions.shared.candidates
+        let count = nights.count + activities.count + candidates.count
+        guard count > 0 else { return }
         let content = UNMutableNotificationContent()
-        content.title = pending.count == 1 ? "Where did you camp last night?" : "\(pending.count) nights need a name"
-        content.body = pending.first?.overnight?.needsConfirmation == true
-            ? "Did you camp at \(pending.first!.overnight!.waypoint.name)?"
-            : "Tap to name the spot while you remember it."
-        content.badge = NSNumber(value: pending.count)
+        // The most useful single question first; the rest are waiting in the app.
+        if let candidate = candidates.first {
+            content.title = "A day out on \(candidate.date.formatted(.dateTime.weekday(.wide)))?"
+            content.body = candidate.sentence + " Tap to add it to your journal."
+        } else if let day = activities.first {
+            let question = ActivityQuestion.question(day.activity)
+            content.title = question.prefix(1).uppercased() + question.dropFirst() + " on \(day.date.formatted(.dateTime.weekday(.wide)))?"
+            content.body = ActivityQuestion.detail(day) ?? "Tap to confirm, or say what you did."
+        } else if let stay = nights.first?.overnight {
+            content.title = nights.count == 1 ? "Where did you camp last night?" : "\(nights.count) nights need a name"
+            content.body = stay.needsConfirmation ? "Did you camp at \(stay.waypoint.name)?" : "Tap to name the spot while you remember it."
+        }
+        content.badge = NSNumber(value: count)
         var next = DateComponents()
         next.hour = 8
         let trigger = UNCalendarNotificationTrigger(dateMatching: next, repeats: false)

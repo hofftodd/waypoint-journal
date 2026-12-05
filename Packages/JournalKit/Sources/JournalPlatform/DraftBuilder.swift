@@ -136,6 +136,8 @@ public struct DraftBuilder {
             case .skiVertical: t.skiVerticalMetres > 0 ? .number(t.skiVerticalMetres) : nil
             case .placesVisited: day.sortedVisits.isEmpty ? nil : .text(day.sortedVisits.map(\.displayName).joined(separator: "\n"))
             case .primaryPlace: day.sortedVisits.max { ($0.duration ?? 0) < ($1.duration ?? 0) }.flatMap { $0.name.map { .text($0) } }
+            // The trail comes from the map once it's matched; the main place stands in until then.
+            case .trailName: values[spec.id] == nil ? day.sortedVisits.max { ($0.duration ?? 0) < ($1.duration ?? 0) }.flatMap { $0.name.map { .text($0) } } : nil
             default: nil
             }
             if let v { values.setAutomatically(spec.id, v) }

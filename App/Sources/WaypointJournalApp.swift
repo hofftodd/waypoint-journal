@@ -31,8 +31,15 @@ struct WaypointJournalApp: App {
             container = try JournalStore.makeContainer(suffix: suffix)
         } catch {
             // No iCloud account (fresh simulator): keep working locally and say so in the sidebar.
-            container = try! JournalStore.makeContainer(cloudSync: false, suffix: suffix)
             syncEnabled = false
+            if let local = try? JournalStore.makeContainer(cloudSync: false, suffix: suffix) {
+                container = local
+            } else {
+                // The store can't be opened at all (the phone restarted and hasn't been
+                // unlocked, or the disk is full). Run from memory rather than crash; a
+                // background launch does nothing useful and the next launch tries again.
+                container = try! JournalStore.makeContainer(inMemory: true)
+            }
         }
         let model = AppModel(container: container, syncEnabled: syncEnabled)
         model.registerBackgroundTasks()

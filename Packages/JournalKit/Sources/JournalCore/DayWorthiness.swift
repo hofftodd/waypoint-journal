@@ -36,6 +36,15 @@ public enum HomeEstimate {
         }
         return places.filter { $0.1.count >= minDays }.map(\.0)
     }
+
+    /// How far from home an ordinary day goes: the median, over days with any stop, of the
+    /// day's furthest stop. Nil until there are `minDays` such days. A commute sets it, so
+    /// "further than usual" means further than work.
+    public static func usualReach(_ stopsByDay: [[Coordinate]], home: Coordinate, minDays: Int = 5) -> Double? {
+        let reaches = stopsByDay.compactMap { $0.map { $0.distance(to: home) }.max() }.sorted()
+        guard reaches.count >= minDays else { return nil }
+        return reaches[reaches.count / 2]
+    }
 }
 
 /// What the app knows about a day it hasn't made an entry for yet.
@@ -45,8 +54,14 @@ public struct DayEvidence: Sendable {
     public var positions: [Coordinate]
     /// Stops of 20 minutes or more.
     public var stops: [Coordinate]
-    /// Places the user goes most days; stops there don't count.
+    /// Stops of an hour or more: somewhere the user spent time, not an errand.
+    public var longStops: [Coordinate]
+    /// Places the user goes most days, and places they said aren't trips; nothing there counts.
     public var routinePlaces: [Coordinate]
+    /// How far an ordinary day goes (`HomeEstimate.usualReach`), when known.
+    public var usualReachMetres: Double?
+    /// Where the night after the day was spent, once it's known (the next morning).
+    public var night: Coordinate?
     public var workouts: [WorkoutSignal]
     /// Where the day's photos were taken (nil for photos with no location).
     public var photoLocations: [Coordinate?]
@@ -54,9 +69,11 @@ public struct DayEvidence: Sendable {
     public var inTrip: Bool
 
     public init(home: Coordinate? = nil, positions: [Coordinate] = [], stops: [Coordinate] = [],
-                routinePlaces: [Coordinate] = [], workouts: [WorkoutSignal] = [],
+                longStops: [Coordinate] = [], routinePlaces: [Coordinate] = [], usualReachMetres: Double? = nil,
+                night: Coordinate? = nil, workouts: [WorkoutSignal] = [],
                 photoLocations: [Coordinate?] = [], inTrip: Bool = false) {
-        self.home = home; self.positions = positions; self.stops = stops; self.routinePlaces = routinePlaces
+        self.home = home; self.positions = positions; self.stops = stops; self.longStops = longStops
+        self.routinePlaces = routinePlaces; self.usualReachMetres = usualReachMetres; self.night = night
         self.workouts = workouts; self.photoLocations = photoLocations; self.inTrip = inTrip
     }
 
@@ -67,35 +84,61 @@ public struct DayEvidence: Sendable {
     }
 }
 
-/// Decides whether a day gets an entry on its own. A quiet day at home doesn't; the user can
-/// always add one. Each rule gives its reason, which the app logs.
-public enum DayWorthiness {
-    /// Further than this from home is an outing.
-    public static let awayMetres: Double = 5_000
-    /// A stop this close to home is home.
-    static let homeRadius: Double = 300
+/// What to do about a day with no entry (docs/plan.md, Capture → Which days get an entry).
+public enum DayVerdict: Equatable, Sendable {
+    /// Clearly a day out: make the entry. The reason is logged.
+    case entry(String)
+    /// Might be: ask the user. What was seen, to finish "You …", and where.
+    case ask(String, at: Coordinate?)
+    /// Home, work, errands: nothing.
+    case none
+}
 
-    public static func reason(_ e: DayEvidence) -> String? {
-        if e.inTrip { return "part of a trip" }
-        if let w = e.workouts.first(where: { $0.durationSeconds >= 20 * 60 && $0.kind != nil }) {
-            return "\(w.name) workout"
-        }
-        guard let home = e.home else {
-            // Without a home there's no telling a day out from a day in, so only trips and
-            // workouts count. The phone learns home after a few nights.
-            return nil
-        }
-        if let far = e.furthestFromHome, far >= awayMetres {
-            return String(format: "%.0f km from home", far / 1000)
-        }
-        let isRoutine = { (c: Coordinate) in
-            c.distance(to: home) <= homeRadius || e.routinePlaces.contains { $0.distance(to: c) <= homeRadius }
-        }
-        if e.stops.contains(where: { !isRoutine($0) }) { return "a stop somewhere new" }
-        let photosAway = e.photoLocations.compactMap { $0 }.filter { $0.distance(to: home) > 1_000 }
-        if photosAway.count >= 3 { return "\(photosAway.count) photos away from home" }
-        return nil
+/// Decides whether a day gets an entry. Only days that are clearly away from the day-to-day
+/// get one on their own; doubtful ones are asked about; home, work and errands get nothing.
+/// The user can always add a day themselves.
+public enum DayWorthiness {
+    /// Near home, for naming the day's activity (`ActivityInference`).
+    public static let awayMetres: Double = 5_000
+    /// This far from home is a trip whatever else is known.
+    public static let tripMetres: Double = 80_000
+    /// A day out starts at least this far from home, and further than usual (`outingMetres`).
+    public static let minimumOutingMetres: Double = 15_000
+    /// A stop this close to home is home; this close to a routine place is that place.
+    static let homeRadius: Double = 300
+    static let routineRadius: Double = 500
+
+    /// How far from home counts as a day out for this user: half as far again as usual.
+    public static func outingMetres(_ e: DayEvidence) -> Double {
+        max(minimumOutingMetres, (e.usualReachMetres ?? 0) * 1.5)
     }
 
-    public static func isWorthAnEntry(_ e: DayEvidence) -> Bool { reason(e) != nil }
+    public static func verdict(_ e: DayEvidence) -> DayVerdict {
+        if e.inTrip { return .entry("part of a trip") }
+        if let w = e.workouts.first(where: { $0.durationSeconds >= 20 * 60 && $0.kind != nil }) {
+            return .entry("\(w.name) workout")
+        }
+        // Without a home there's no telling a day out from a day in, so only trips and
+        // workouts count. The phone learns home after a few nights.
+        guard let home = e.home else { return .none }
+        let isRoutine = { (c: Coordinate) in
+            c.distance(to: home) <= homeRadius || e.routinePlaces.contains { $0.distance(to: c) <= routineRadius }
+        }
+        if let night = e.night, night.distance(to: home) >= awayMetres, !isRoutine(night) {
+            return .entry("a night away from home")
+        }
+        if let far = (e.positions + e.stops).filter({ !isRoutine($0) }).map({ $0.distance(to: home) }).max(), far >= tripMetres {
+            return .entry(String(format: "%.0f km from home", far / 1000))
+        }
+        let outing = outingMetres(e)
+        let away = { (c: Coordinate) in !isRoutine(c) && c.distance(to: home) >= outing }
+        if let stop = e.longStops.filter(away).max(by: { $0.distance(to: home) < $1.distance(to: home) }) {
+            return .ask(String(format: "spent a while %.0f km from home", stop.distance(to: home) / 1000), at: stop)
+        }
+        let photosAway = e.photoLocations.compactMap { $0 }.filter(away)
+        if photosAway.count >= 5, let first = photosAway.first {
+            return .ask(String(format: "took %d photos %.0f km from home", photosAway.count, first.distance(to: home) / 1000), at: first)
+        }
+        return .none
+    }
 }

@@ -48,6 +48,43 @@ public struct OverpassProvider: FeatureProvider {
         .sorted { ($0.distanceMetres ?? 0) < ($1.distanceMetres ?? 0) }
     }
 
+    /// Named paths and walking or cycling routes within 60 m of `track`, with their lines
+    /// clipped to the track's surroundings (a long-distance route would otherwise bring its
+    /// whole length).
+    public static func trailQuery(along track: [Coordinate]) -> String {
+        let points = TrailMatcher.sample(track, count: 40)
+        let line = points.map { String(format: "%.5f,%.5f", $0.latitude, $0.longitude) }.joined(separator: ",")
+        let lats = points.map(\.latitude), lons = points.map(\.longitude)
+        let pad = 0.01
+        let box = String(format: "%.5f,%.5f,%.5f,%.5f", (lats.min() ?? 0) - pad, (lons.min() ?? 0) - pad,
+                         (lats.max() ?? 0) + pad, (lons.max() ?? 0) + pad)
+        return """
+        [out:json][timeout:25];
+        (
+          way["highway"~"^(path|footway|track|bridleway|cycleway|steps)$"]["name"](around:60,\(line));
+          relation["route"~"^(hiking|foot|bicycle|mtb)$"]["name"](around:60,\(line));
+        );
+        out tags geom(\(box));
+        """
+    }
+
+    /// The mapped trails near `track` (at least two points), for `TrailMatcher`.
+    public func trails(along track: [Coordinate]) async throws -> [MappedTrail] {
+        guard track.count >= 2 else { return [] }
+        let data = try await http.data(from: requestURL(Self.trailQuery(along: track)))
+        return try Self.trails(from: data)
+    }
+
+    static func trails(from data: Data) throws -> [MappedTrail] {
+        try JSONDecoder().decode(TrailReply.self, from: data).elements.compactMap { element in
+            guard let name = element.tags?.name, !name.isEmpty else { return nil }
+            let lines = ([element.geometry] + (element.members ?? []).map(\.geometry))
+                .compactMap { $0?.compactMap { $0.flatMap { p in p.lat.flatMap { lat in p.lon.map { Coordinate(latitude: lat, longitude: $0) } } } } }
+                .filter { !$0.isEmpty }
+            return lines.isEmpty ? nil : MappedTrail(name: name, lines: lines)
+        }
+    }
+
     /// `HTTPClient` only knows GET, so the QL goes in the query string, fully encoded —
     /// Overpass takes it either way, and half-escaped brackets do not survive proxies.
     private func requestURL(_ ql: String) -> URL {
@@ -99,6 +136,28 @@ private struct OverpassReply: Decodable {
             }
             return nil
         }
+    }
+
+    let elements: [Element]
+}
+
+/// Ways carry `geometry`; relations carry it on each member. Points outside the clip box
+/// come back as null.
+private struct TrailReply: Decodable {
+    struct Point: Decodable {
+        let lat: Double?
+        let lon: Double?
+    }
+    struct Member: Decodable {
+        let geometry: [Point?]?
+    }
+    struct Tags: Decodable {
+        let name: String?
+    }
+    struct Element: Decodable {
+        let tags: Tags?
+        let geometry: [Point?]?
+        let members: [Member]?
     }
 
     let elements: [Element]

@@ -11,35 +11,66 @@ struct DayWorthinessTests {
         WorkoutSignal(kind: kind, name: "Hiking", start: .now, end: .now.addingTimeInterval(minutes * 60))
     }
 
-    @Test func aDayAtHomeGetsNoEntry() {
+    @Test func aDayAtHomeGetsNothing() {
         let e = DayEvidence(home: home, positions: [home, offset(150)], stops: [offset(50)])
-        #expect(DayWorthiness.reason(e) == nil)
+        #expect(DayWorthiness.verdict(e) == .none)
     }
 
-    @Test func goingOutOfTownDoes() {
-        let e = DayEvidence(home: home, positions: [home, offset(40_000)])
-        #expect(DayWorthiness.reason(e) == "40 km from home")
+    @Test func workAndErrandsGetNothing() {
+        let work = offset(22_000)
+        // The commute's fixes, the office, lunch near it, and a shop across town.
+        let e = DayEvidence(home: home, positions: [home, offset(9_000), offset(18_000), work],
+                            stops: [work, offset(21_000), offset(-6_000)], longStops: [work, offset(21_000)],
+                            routinePlaces: [work], usualReachMetres: 22_000)
+        #expect(DayWorthiness.verdict(e) == .none)
     }
 
-    @Test func workAndTheGymDontButSomewhereNewDoes() {
-        let work = offset(2_500)
-        let routine = DayEvidence(home: home, stops: [work], routinePlaces: [work])
-        #expect(DayWorthiness.reason(routine) == nil)
-        var new = routine
-        new.stops.append(offset(-3_000))
-        #expect(DayWorthiness.reason(new) == "a stop somewhere new")
+    @Test func beforeWorkIsLearnedItAsksRatherThanAssumes() {
+        let work = offset(22_000)
+        let e = DayEvidence(home: home, stops: [work], longStops: [work])
+        #expect(DayWorthiness.verdict(e) == .ask("spent a while 22 km from home", at: work))
+    }
+
+    @Test func anAfternoonSomewhereNewIsAskedAbout() {
+        let work = offset(22_000), river = offset(-45_000)
+        let e = DayEvidence(home: home, stops: [river], longStops: [river], routinePlaces: [work], usualReachMetres: 22_000)
+        #expect(DayWorthiness.verdict(e) == .ask("spent a while 45 km from home", at: river))
+        // Nearer than a usual day goes: an errand.
+        var near = e
+        near.stops = [offset(-25_000)]; near.longStops = near.stops
+        #expect(DayWorthiness.verdict(near) == .none)
+    }
+
+    @Test func aPlaceTheUserSaidIsntATripStopsAsking() {
+        let cabin = offset(-45_000)
+        let e = DayEvidence(home: home, stops: [cabin], longStops: [cabin], routinePlaces: [cabin])
+        #expect(DayWorthiness.verdict(e) == .none)
+    }
+
+    @Test func farAwayOrANightAwayIsATrip() {
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, positions: [home, offset(120_000)])) == .entry("120 km from home"))
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, night: offset(30_000))) == .entry("a night away from home"))
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, night: offset(100))) == .none)
     }
 
     @Test func workoutsTripsAndPhotosCount() {
-        #expect(DayWorthiness.reason(DayEvidence(home: home, workouts: [workout(.hiking, minutes: 90)])) == "Hiking workout")
-        #expect(DayWorthiness.reason(DayEvidence(home: home, workouts: [workout(.hiking, minutes: 10)])) == nil)
-        #expect(DayWorthiness.reason(DayEvidence(inTrip: true)) == "part of a trip")
-        #expect(DayWorthiness.reason(DayEvidence(home: home, photoLocations: [offset(2_000), offset(2_100), offset(2_200)])) != nil)
-        #expect(DayWorthiness.reason(DayEvidence(home: home, photoLocations: [home, home, home, nil])) == nil)
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, workouts: [workout(.hiking, minutes: 90)])) == .entry("Hiking workout"))
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, workouts: [workout(.hiking, minutes: 10)])) == .none)
+        #expect(DayWorthiness.verdict(DayEvidence(inTrip: true)) == .entry("part of a trip"))
+        let photos = (0..<5).map { offset(30_000 + Double($0) * 100) as Coordinate? }
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, photoLocations: photos)) == .ask("took 5 photos 30 km from home", at: photos[0]))
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, photoLocations: [home, home, home, home, home, nil])) == .none)
     }
 
     @Test func withoutAHomeOnlyTripsAndWorkoutsCount() {
-        #expect(DayWorthiness.reason(DayEvidence(positions: [offset(90_000)])) == nil)
+        #expect(DayWorthiness.verdict(DayEvidence(positions: [offset(90_000)])) == .none)
+    }
+
+    @Test func usualReachIsTheMedianDay() {
+        let work = offset(22_000)
+        let days = [[work], [work], [work, offset(3_000)], [offset(1_000)], [work], [offset(60_000)]]
+        #expect(abs((HomeEstimate.usualReach(days, home: home) ?? 0) - 22_000) < 100)
+        #expect(HomeEstimate.usualReach([[work], [work]], home: home) == nil)
     }
 
     @Test func homeIsWhereMostNightsAre() {

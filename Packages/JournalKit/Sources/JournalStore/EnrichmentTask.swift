@@ -4,6 +4,8 @@ import JournalCore
 
 public enum EnrichmentKind: String, Codable, Sendable, CaseIterable {
     case weather, water, snow, placeName, summary, discovery
+    /// The mapped trail the day's track followed.
+    case trail
 }
 
 /// A lookup that needs the network, waiting for a connection. Device-only store.

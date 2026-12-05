@@ -82,25 +82,110 @@ public enum DayGate {
         return home
     }
 
+    // MARK: Places the user said aren't trips
+
+    private static let notTripsKey = "notTripPlaces"
+
+    /// Where the user answered "not a trip": nothing there is asked about again.
+    static var notTripPlaces: [Coordinate] {
+        get { (UserDefaults.standard.array(forKey: notTripsKey) as? [[Double]] ?? []).compactMap { $0.count == 2 ? Coordinate(latitude: $0[0], longitude: $0[1]) : nil } }
+        set { UserDefaults.standard.set(newValue.suffix(200).map { [$0.latitude, $0.longitude] }, forKey: notTripsKey) }
+    }
+
     // MARK: The decision
 
-    /// The day for `date`, if there is one or it's worth making one. `full` also asks Apple
-    /// Health and Photos, which is slower; capture callbacks pass false.
+    /// The day for `date`: the one there is, or a new one when the day is clearly a day out.
+    /// A doubtful day is put to the user (`DayQuestions`) and gets nothing until they answer.
+    /// `full` also asks Apple Health and Photos (not from a background location callback).
     public static func day(for date: Date, full: Bool, in context: ModelContext) async -> JournalDay? {
         if DismissedDays.contains(date) { return nil }
-        if let existing = DayStore.existingDay(for: date, in: context) { return existing }
+        if let existing = DayStore.existingDay(for: date, in: context) {
+            DayQuestions.shared.remove(date)
+            return existing
+        }
+        if MadeDays.contains(date) {
+            // This device made the entry and didn't delete it, so another device did.
+            log.info("Entry for \(date.formatted(date: .abbreviated, time: .omitted)) was deleted on another device; not making it again")
+            DismissedDays.add(date)
+            return nil
+        }
         #if os(iOS)
         let interval = Calendar.current.dateInterval(of: .day, for: date)!
         let evidence = await evidence(for: interval, full: full, in: context)
-        guard let reason = DayWorthiness.reason(evidence) else { return nil }
-        log.info("New day for \(interval.start.formatted(date: .abbreviated, time: .omitted)): \(reason)")
-        let day = DayStore.day(for: date, in: context)
-        attachLoggedStops(to: day, in: context)
-        return day
+        // An entry may have arrived while Health and Photos were asked.
+        if let existing = DayStore.existingDay(for: date, in: context) { return existing }
+        switch DayWorthiness.verdict(evidence) {
+        case .entry(let reason):
+            log.info("New day for \(interval.start.formatted(date: .abbreviated, time: .omitted)): \(reason)")
+            return make(date, in: context)
+        case .ask(let seen, let place):
+            log.info("Asking about \(interval.start.formatted(date: .abbreviated, time: .omitted)): \(seen)")
+            DayQuestions.shared.ask(DayCandidate(date: interval.start, seen: seen, latitude: place?.latitude, longitude: place?.longitude))
+            return nil
+        case .none:
+            return nil
+        }
         #else
         // The Mac records no places; the iPhone makes the days and they arrive through iCloud.
         return nil
         #endif
+    }
+
+    /// Makes the entry for `date` with the stops logged for it.
+    static func make(_ date: Date, in context: ModelContext) -> JournalDay {
+        let day = DayStore.day(for: date, in: context)
+        attachLoggedStops(to: day, in: context)
+        DayQuestions.shared.remove(date)
+        return day
+    }
+
+    // MARK: Days missed while the app was closed
+
+    private static let evaluatedKey = "evaluatedDays"
+
+    /// Looks at every date that hasn't been decided yet: the last 30 days (a week offline
+    /// on a river still gets its days), and every past date inside a trip, so a trip the
+    /// user tells the app about afterwards gets its days. Returns the entries it made, for
+    /// drafting. Today and yesterday are `AppModel`'s to draft each time.
+    public static func backfill(in context: ModelContext) async -> [JournalDay] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let stored = UserDefaults.standard.array(forKey: evaluatedKey) as? [Double]
+        var evaluated = Set(stored ?? [])
+        var dates = Set<Date>()
+        // The first time, only the last week: a month of old days and questions at once
+        // would be a lot to be handed.
+        for back in 2...(stored == nil ? 7 : 30) {
+            if let date = calendar.date(byAdding: .day, value: -back, to: today),
+               !evaluated.contains(date.timeIntervalSinceReferenceDate) { dates.insert(date) }
+        }
+        let earliest = calendar.date(byAdding: .day, value: -90, to: today)!
+        for trip in (try? context.fetch(FetchDescriptor<Trip>())) ?? [] {
+            guard let start = trip.startDate, let end = trip.endDate else { continue }
+            var date = max(calendar.startOfDay(for: start), earliest)
+            let last = min(calendar.startOfDay(for: end), today)
+            while date <= last {
+                dates.insert(date)
+                date = calendar.date(byAdding: .day, value: 1, to: date) ?? last.addingTimeInterval(86_400)
+            }
+        }
+        var made: [JournalDay] = []
+        let settledBefore = calendar.date(byAdding: .day, value: -1, to: today)!
+        for date in dates.sorted() {
+            if DayStore.existingDay(for: date, in: context) == nil,
+               let day = await day(for: date, full: true, in: context) { made.append(day) }
+            // Yesterday's night isn't known until morning; older dates are settled.
+            if date < settledBefore { evaluated.insert(date.timeIntervalSinceReferenceDate) }
+        }
+        if stored == nil {
+            for back in 8...30 {
+                if let date = calendar.date(byAdding: .day, value: -back, to: today) { evaluated.insert(date.timeIntervalSinceReferenceDate) }
+            }
+        }
+        let cutoff = today.addingTimeInterval(-100 * 86_400).timeIntervalSinceReferenceDate
+        UserDefaults.standard.set(evaluated.filter { $0 >= cutoff }.sorted(), forKey: evaluatedKey)
+        if !made.isEmpty { try? context.save() }
+        return made
     }
 
     /// How far the day went from home, for the activity choice.
@@ -114,7 +199,8 @@ public enum DayGate {
         let descriptor = FetchDescriptor<LocationSample>(predicate: #Predicate { $0.timestamp >= start && $0.timestamp < end })
         let positions = ((try? context.fetch(descriptor)) ?? []).map(\.trackPoint.coordinate)
         let all = loggedStops
-        let stops = all.filter { interval.contains($0.time) && ($0.duration ?? 0) >= 20 * 60 }.map(\.coordinate)
+        let today = all.filter { interval.contains($0.time) }
+        let home = home(in: context)
 
         // Routine places: stops on four or more different days of the last three weeks.
         let calendar = Calendar.current
@@ -124,13 +210,30 @@ public enum DayGate {
 
         let roots = (try? context.fetch(FetchDescriptor<Trip>(predicate: #Predicate { $0.parent == nil }))) ?? []
         return DayEvidence(
-            home: home(in: context),
+            home: home,
             positions: positions,
-            stops: stops,
-            routinePlaces: HomeEstimate.routinePlaces(Array(byDay)),
+            stops: today.filter { ($0.duration ?? 0) >= 20 * 60 }.map(\.coordinate),
+            longStops: today.filter { ($0.duration ?? 0) >= 60 * 60 }.map(\.coordinate),
+            routinePlaces: HomeEstimate.routinePlaces(Array(byDay)) + notTripPlaces,
+            usualReachMetres: home.flatMap { HomeEstimate.usualReach(Array(byDay), home: $0) },
+            night: night(after: interval, stops: all, in: context),
             workouts: full ? await HealthWorkouts.summaries(in: interval) : [],
             photoLocations: full ? PhotoScanner.locations(in: interval) : [],
             inTrip: roots.contains { $0.covers(interval.start) })
+    }
+
+    /// Where the night after the day was spent: the stop that spans 3 am, or else a fix
+    /// between 1 and 5 am. Nil until that night is over.
+    static func night(after interval: DateInterval, stops: [LoggedStop], in context: ModelContext) -> Coordinate? {
+        let from = interval.end.addingTimeInterval(3600), threeAM = interval.end.addingTimeInterval(3 * 3600)
+        let to = interval.end.addingTimeInterval(5 * 3600)
+        guard Date.now >= to else { return nil }
+        if let stop = stops.first(where: { ($0.arrival ?? .distantFuture) < threeAM && ($0.departure ?? .distantFuture) > threeAM }) {
+            return stop.coordinate
+        }
+        let descriptor = FetchDescriptor<LocationSample>(predicate: #Predicate { $0.timestamp >= from && $0.timestamp < to },
+                                                         sortBy: [SortDescriptor(\.timestamp)])
+        return (try? context.fetch(descriptor))?.first?.trackPoint.coordinate
     }
 
     /// Copies the logged stops of the day onto it as `PlaceVisit`s (skipping ones it has).

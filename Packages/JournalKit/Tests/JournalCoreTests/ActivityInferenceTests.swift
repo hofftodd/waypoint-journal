@@ -87,7 +87,8 @@ struct ActivityInferenceTests {
 
 struct WorkoutTotalsWalkTests {
     @Test func aWalkCountsOnceTheDayIsAHike() {
-        let walk = WorkoutSignal(kind: nil, name: "Walking", start: .now, end: .now.addingTimeInterval(6000),
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)      // one clock reading, so the duration is exact
+        let walk = WorkoutSignal(kind: nil, name: "Walking", start: start, end: start.addingTimeInterval(6000),
                                  distanceMetres: 8000, elevationGainMetres: 40)
         #expect(WorkoutTotals([walk], kind: .hiking)?.elevationGainMetres == 40)
         #expect(WorkoutTotals([walk], kind: .hiking)?.durationSeconds == 6000)
