@@ -90,7 +90,7 @@ struct DayPhotosSection: View {
             let items = picked
             picked = []
             Task {
-                let next = (day.photos ?? []).map(\.order).max() ?? -1
+                let next = day.sortedPhotos.map(\.order).max() ?? -1
                 for (offset, photo) in await PickedPhotos.load(items).enumerated() {
                     photo.order = next + 1 + offset
                     context.insert(photo)

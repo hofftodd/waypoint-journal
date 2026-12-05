@@ -389,6 +389,16 @@ when one is made. The Mac makes no days on its own. The default activity is **Ho
 - Mac and iPad: no tracking; they read synced days and can run photo suggestions against
   their own Photos library (matched through cloud identifiers).
 
+### Deletions from another device
+
+Deleting a day, stop, photo or sub-trip on one device removes its row on the others through
+iCloud, but a relationship array already in memory there can still list it, and reading its
+fields stops the app. Neither `isDeleted` nor `modelContext` shows it. So nothing reads
+`visits`, `photos`, `days` or `children` directly: `liveVisits`, `livePhotos`, `liveDays` and
+`liveChildren` (LiveModels.swift) ask the store which still exist, and `sortedVisits`,
+`sortedPhotos`, `ownDays`, `sortedChildren` and `allDays` are built on them
+(RemoteDeletionTests reproduces the crash with a second context).
+
 ### When AI runs again
 
 A finished day isn't researched or rewritten again every time the app opens. Each automatic

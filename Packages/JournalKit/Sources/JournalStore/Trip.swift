@@ -51,15 +51,15 @@ public final class Trip {
 
     /// Sub-trips in date order (then manual order).
     public var sortedChildren: [Trip] {
-        (children ?? []).sorted { ($0.startDate ?? .distantFuture, $0.order) < ($1.startDate ?? .distantFuture, $1.order) }
+        liveChildren.sorted { ($0.startDate ?? .distantFuture, $0.order) < ($1.startDate ?? .distantFuture, $1.order) }
     }
 
     /// This trip's own days, oldest first (not including sub-trips').
-    public var ownDays: [JournalDay] { (days ?? []).sorted { $0.date < $1.date } }
+    public var ownDays: [JournalDay] { liveDays.sorted { $0.date < $1.date } }
 
     /// Every day in this trip and all its sub-trips, oldest first.
     public var allDays: [JournalDay] {
-        (ownDays + (children ?? []).flatMap(\.allDays)).sorted { $0.date < $1.date }
+        (ownDays + liveChildren.flatMap(\.allDays)).sorted { $0.date < $1.date }
     }
 
     /// Newest first, for lists.

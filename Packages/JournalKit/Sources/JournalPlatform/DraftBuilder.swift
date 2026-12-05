@@ -85,10 +85,10 @@ public struct DraftBuilder {
     }
 
     func suggestPhotos(_ candidates: [PhotoCandidate], for day: JournalDay, in context: ModelContext) async {
-        let already = Set((day.photos ?? []).compactMap(\.localIdentifier))
+        let already = Set(day.sortedPhotos.compactMap(\.localIdentifier))
         let picks = PhotoRanking.suggest(candidates.filter { !already.contains($0.id) },
                                          visits: day.sortedVisits.map(\.coordinate))
-        let start = ((day.photos ?? []).map(\.order).max() ?? -1) + 1
+        let start = (day.sortedPhotos.map(\.order).max() ?? -1) + 1
         for (i, pick) in picks.enumerated() {
             guard let data = await PhotoScanner.imageData(for: pick.id),
                   let photo = PhotoImport.makePhoto(data: data, localIdentifier: pick.id) else { continue }

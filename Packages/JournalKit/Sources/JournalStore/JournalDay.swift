@@ -236,11 +236,7 @@ public final class JournalDay {
     public var userLocation: PlaceVisit? { liveVisits.first(where: \.isEnteredByUser) }
 
     public var sortedVisits: [PlaceVisit] { liveVisits.sorted { ($0.arrival ?? .distantPast) < ($1.arrival ?? .distantPast) } }
-
-    /// Stops still in the store. One deleted elsewhere (another device, through iCloud) can
-    /// stay in `visits` for a moment, and reading its fields then crashes.
-    private var liveVisits: [PlaceVisit] { (visits ?? []).filter { $0.modelContext != nil && !$0.isDeleted } }
-    public var sortedPhotos: [JournalPhoto] { (photos ?? []).sorted { $0.order < $1.order } }
+    public var sortedPhotos: [JournalPhoto] { livePhotos.sorted { $0.order < $1.order } }
 
     func touch() { updatedAt = .now }
 }
