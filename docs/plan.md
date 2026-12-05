@@ -447,6 +447,23 @@ fields stops the app. Neither `isDeleted` nor `modelContext` shows it. So nothin
 `sortedPhotos`, `ownDays`, `sortedChildren` and `allDays` are built on them
 (RemoteDeletionTests reproduces the crash with a second context).
 
+### What research reads and fills
+
+- **Pages**, most to the point first, up to six: the page of the day's subject (the river
+  for fishing and rafting; the peak, hut or river for a hike; the town for a travel day),
+  from the map's own link or else the page with the feature's name; then other pages the
+  map links to and pages about places within 10 km; then what the model's searches found,
+  which must show they're about here. Pages of the wrong kind (schools, broadcasters, news
+  events, people, whole states; towns too, except on travel days) are dropped by title and
+  one-line description.
+- **Fields**: research fills only fields about the place (the water's name and kind, a
+  river's grade, and fields it suggested itself). Fields for what the traveller did, saw or
+  thought are theirs alone, and a value an older build researched into one is cleared.
+- **Summary**: facts from research go to the writer as "About the place", to be used
+  sparingly and worded as background.
+- **No plan**: when no model can plan the searches, research searches for the day's place
+  names; when no model answers at all, the lookup fails and is tried again later.
+
 ### When AI runs again
 
 A finished day isn't researched or rewritten again every time the app opens. Each automatic

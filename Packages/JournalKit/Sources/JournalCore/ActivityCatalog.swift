@@ -3,6 +3,11 @@ import Foundation
 /// The fields each activity records. Adding an activity means a new `ActivityKind` case and
 /// a list here; the form, drafts and storage pick it up from these specs.
 public enum ActivityCatalog {
+    /// Fields the user fills that describe the place rather than the day, so research may
+    /// fill them too (`FieldSpec.researchFills`). Fields fed by a provider (the water's
+    /// name, the gauge) are covered by their source.
+    public static let referenceFields: Set<String> = ["fishing.waterType", "rafting.grade"]
+
     public static func fields(for kind: ActivityKind) -> [FieldSpec] {
         common(kind) + specific(kind) + [
             FieldSpec("\(kind.rawValue).notes", "Notes", .longText, section: "Notes"),

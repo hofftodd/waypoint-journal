@@ -56,7 +56,11 @@ public struct AppleResearchModel: ResearchModel {
                 }
                 session = LanguageModelSession(model: SystemLanguageModel.default, instructions: instructions)
             }
-            let response = try await session.respond(to: prompt, schema: generationSchema)
+            // A ceiling on the reply: left alone, the on-device model sometimes writes until
+            // its 8K window is full, and the whole request fails (two days in the first
+            // model comparison lost all their research that way).
+            let response = try await session.respond(to: prompt, schema: generationSchema,
+                                                     options: GenerationOptions(maximumResponseTokens: 2_000))
             return Data(response.content.jsonString.utf8)
         } catch let error as ResearchModelError {
             throw error

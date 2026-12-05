@@ -79,6 +79,15 @@ public enum DiscoverySteps {
         return plan
     }
 
+    /// Searches to make when no model could plan any: the day's own place names, with the
+    /// activity. Research then still reads the subject's page and what's nearby.
+    public static func fallbackPlan(_ context: DiscoveryContext) -> ResearchPlan {
+        let names = (context.placeNames + context.features.prefix(3).map(\.name)).reduce(into: [String]()) { out, name in
+            if !out.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) { out.append(name) }
+        }
+        return ResearchPlan(queries: names.prefix(3).map { "\($0) \(context.activity.title.lowercased())" }, questions: [])
+    }
+
     // MARK: 2. Extract (one chunk of one page)
 
     static let extractSchema = JSONSchema(name: "extracted", root: JSONSchema.object([

@@ -28,6 +28,60 @@ public enum PageRelevance {
     }
 
     /// Lowercased, without a disambiguation suffix: "Deschutes River (Oregon)" → "deschutes river".
+    // MARK: Worth reading
+
+    /// Kinds of page that are near a place without being about a day out there. A geographic
+    /// search returns whatever has coordinates: Maupin's high school, a radio mast, the site
+    /// of a crime. And a text search returns the state the place is in.
+    static let offTopic = [
+        "school", "college", "university", "radio station", "television station", "tv station", "broadcast",
+        "newspaper", "company", "corporation", "business", "airline", "church", "cemetery", "hospital", "prison",
+        "shooting", "murder", "massacre", "killing", "crash", "disaster", "election", "politician", "footballer",
+        "player", "actor", "singer", "musician", "band", "album", "film", "novel", "census", "historic house",
+        "u.s. state", "state of the united states", "sovereign state", "country in", "island country",
+        "region of new zealand", "province of",
+    ]
+
+    /// Towns and counties are what a day of travel is about, and beside the point for a day
+    /// on a river or a trail.
+    static let settlements = ["county in", "city in", "town in", "census-designated place", "unincorporated community"]
+
+    /// Whether a page is the wrong kind of thing to read for a journal day, from its title
+    /// and the encyclopedia's one-line description. A page with no description is kept.
+    public static func isOffTopic(title: String, description: String?, for activity: ActivityKind) -> Bool {
+        // "2026 Silver Rail Elementary School shooting": pages that start with a year are events.
+        if let first = title.split(separator: " ").first, first.count == 4, let year = Int(first), (1500...2200).contains(year) { return true }
+        let text = (title + " | " + (description ?? "")).lowercased()
+        if offTopic.contains(where: { text.contains($0) }) { return true }
+        let outdoors = ![.travel, .roadTrip, .home].contains(activity)
+        return outdoors && settlements.contains { text.contains($0) }
+    }
+
+    /// The map features a day of this activity is about, most central first: the river for
+    /// fishing and rafting, the peak or the hut for a hike. Their pages are read before any
+    /// page that is merely nearby (rafting the Rogue from Grave Creek once read only about
+    /// the creek).
+    public static func subjects(of activity: ActivityKind, among features: [NearbyFeature]) -> [NearbyFeature] {
+        let kinds: [String] = switch activity {
+        case .fishing, .rafting: ["waterway="]
+        case .hiking, .biking, .camping: ["natural=peak", "tourism=camp", "tourism=alpine_hut", "tourism=wilderness_hut", "waterway="]
+        case .skiing: ["natural=peak"]
+        case .roadTrip, .travel, .home: ["place="]
+        }
+        func rank(_ f: NearbyFeature) -> Int { kinds.firstIndex { f.kind.hasPrefix($0) } ?? kinds.count }
+        var seen = Set<String>()
+        return features.filter { rank($0) < kinds.count }
+            .sorted { (rank($0), $0.distanceMetres ?? .infinity) < (rank($1), $1.distanceMetres ?? .infinity) }
+            .filter { seen.insert($0.name.lowercased()).inserted }
+    }
+
+    /// Whether `title` is the page for the feature called `name`: "Rogue River (Oregon)" for
+    /// "Rogue River", but not "Rogue River Wars".
+    public static func isPage(_ title: String, for name: String) -> Bool {
+        let wanted = name.lowercased().trimmingCharacters(in: .whitespaces)
+        return wanted.count >= 4 && normalized(title) == wanted
+    }
+
     static func normalized(_ s: String) -> String {
         let base = s.range(of: " (").map { String(s[..<$0.lowerBound]) } ?? s
         return base.lowercased().trimmingCharacters(in: .whitespaces)

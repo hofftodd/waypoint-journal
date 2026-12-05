@@ -11,6 +11,21 @@ public extension FieldSource {
     }
 }
 
+public extension FieldSpec {
+    /// Whether research may fill this field (docs/plan.md, Discovery → Apply). Only fields
+    /// that describe the place: the water's name and kind, a river's grade, and fields
+    /// research itself suggested. Everything else in a day's form is what the traveller did,
+    /// saw or thought (the highlight, the hatch, the wildlife, how they got around), and a
+    /// web page can't know it: Haiku once filled "Highlight" with "Disc golf" from
+    /// Queenstown's article, and the summary said "our highlight was disc golf".
+    var researchFills: Bool {
+        guard kind.takesAFact else { return false }
+        if [.waterBody, .gaugeName, .snowStation].contains(source) { return true }
+        guard source == .manual else { return false }
+        return ActivityCatalog.referenceFields.contains(id) || id.contains(".extra.")
+    }
+}
+
 public extension FieldKind {
     /// Whether research can fill this kind of field with a single fact.
     var takesAFact: Bool {
@@ -39,11 +54,15 @@ public enum FactFit {
     static let empty: Set<String> = ["", "unknown", "n/a", "na", "none", "not specified", "not found", "not available", "-", "?"]
 
     public static func value(_ fact: DiscoveredFact, for spec: FieldSpec) -> FieldValue? {
-        guard !spec.source.isMeasured, spec.kind.takesAFact else { return nil }
+        guard spec.researchFills else { return nil }
         let text = fact.value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !empty.contains(text.lowercased()) else { return nil }
         switch spec.kind {
         case .text, .longText:
+            // A name field takes a name ("Deschutes River"), not a sentence about the place
+            // ("Diversions reduce river flow April through October").
+            if [.waterBody, .gaugeName, .snowStation].contains(spec.source),
+               text.split(separator: " ").count > 4 || text.count > 40 || text.contains(where: \.isNumber) { return nil }
             return .text(text)
         case .number(let unit):
             guard let n = fact.number ?? Double(text), n.isFinite else { return nil }
@@ -64,13 +83,17 @@ public enum FactFit {
 }
 
 public extension FieldValues {
-    /// Drops values that don't belong: the wrong type for their field, or a field no
-    /// activity has. Only values the user didn't type; theirs are left alone.
+    /// Drops values that don't belong: the wrong type for their field, a field no activity
+    /// has, or a field for the traveller's own experience that research filled (older
+    /// builds let it). Only values the user didn't type; theirs are left alone.
     mutating func removeMisfits(specs: [FieldSpec]) {
         let byID = Dictionary(specs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let known = Set(ActivityKind.allCases.flatMap { ActivityCatalog.fields(for: $0).map(\.id) }).union(byID.keys)
         for (id, value) in values where !userEdited.contains(id) {
-            if !known.contains(id) || !(byID[id].map { $0.kind.accepts(value) } ?? true) {
+            let spec = byID[id]
+            // A field with no source of its own is only ever filled by the user or by research.
+            let researchedExperience = spec.map { $0.source == .manual && !$0.researchFills } ?? false
+            if !known.contains(id) || !(spec.map { $0.kind.accepts(value) } ?? true) || researchedExperience {
                 values[id] = nil
             }
         }

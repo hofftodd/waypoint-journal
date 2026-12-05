@@ -83,3 +83,30 @@ same pages for the same search.
 - **Bad replies**: replies that weren't the JSON asked for.
 - The quote check can't tell whether a fact is about the right place or worth keeping. The
   facts and summaries are listed per day for that; read them.
+
+## What the first comparison changed (2026-12-05)
+
+Eight days (seven public places and one real hike), each step run once per model.
+
+| | Apple on-device | Claude Haiku 5.5 | Claude Sonnet 5.5 |
+|---|---|---|---|
+| Activity right | 0 of 8 | 5 of 8 | 6 of 8 |
+| Facts passing the quote check | 17 of 119 | 141 of 143 | 162 of 165 |
+| Days research failed outright | 2 | 0 | 0 |
+| Research time per day | 1.5 to 4 min | about 90 s | about 85 s |
+| Cost per day | free | $0.006 | $0.097 |
+
+Reading the facts and summaries showed faults that were the app's, not any model's, now fixed:
+
+- **Research filled fields for the traveller's own experience** ("Highlight: Disc golf",
+  "Hatch: salmonflies, May to mid-June" on an October day), and the summary then said "our
+  highlight was disc golf". Research now fills only fields about the place
+  (`FieldSpec.researchFills`), a name field takes only a name, and the writer is told that
+  "About the place" facts are background, not the traveller's day.
+- **Pages were read for being nearby, not for being relevant** (a high school, a radio
+  station, a whole state), and the day's subject could be missed (rafting the Rogue read
+  about Grave Creek). The subject's page now comes first (`PageRelevance.subjects`), and
+  pages of the wrong kind are dropped by their one-line description (`isOffTopic`).
+- **The on-device model could write until its window overflowed,** which lost the whole
+  day's research. Its replies are capped, and a failed plan falls back to searching for
+  the day's own place names.

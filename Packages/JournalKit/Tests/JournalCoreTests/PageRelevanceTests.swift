@@ -21,4 +21,43 @@ struct PageRelevanceTests {
         #expect(!about("WhatsApp", nil, nil))
         #expect(!about("River", nil, nil))                                        // too short to count as a name
     }
+
+    // Pages the first model comparison read for no good reason, and ones it should read.
+    @Test func pagesOfTheWrongKindArentRead() {
+        #expect(PageRelevance.isOffTopic(title: "South Wasco County High School", description: "public high school in Maupin, Oregon", for: .fishing))
+        #expect(PageRelevance.isOffTopic(title: "KSJJ", description: "radio station in Redmond, Oregon", for: .hiking))
+        #expect(PageRelevance.isOffTopic(title: "2026 Silver Rail Elementary School shooting", description: nil, for: .hiking))
+        #expect(PageRelevance.isOffTopic(title: "Oregon", description: "U.S. state", for: .hiking))
+        #expect(PageRelevance.isOffTopic(title: "Resort Radio", description: "radio station in Queenstown, New Zealand", for: .travel))
+
+        #expect(!PageRelevance.isOffTopic(title: "Deschutes River", description: "river in Oregon, United States", for: .fishing))
+        #expect(!PageRelevance.isOffTopic(title: "Tumalo Falls", description: "waterfall in Oregon", for: .hiking))
+        #expect(!PageRelevance.isOffTopic(title: "Benham Falls", description: nil, for: .hiking))
+    }
+
+    @Test func townsAreForTravelDaysNotRiverDays() {
+        #expect(PageRelevance.isOffTopic(title: "Antelope, Oregon", description: "city in Wasco County, Oregon", for: .fishing))
+        #expect(!PageRelevance.isOffTopic(title: "Queenstown, New Zealand", description: "resort town in Otago, New Zealand", for: .travel))
+        #expect(!PageRelevance.isOffTopic(title: "Maupin, Oregon", description: "city in Wasco County, Oregon", for: .roadTrip))
+    }
+
+    @Test func theSubjectOfTheDayComesFirst() {
+        let features = [
+            NearbyFeature(name: "Grave Creek Bridge", kind: "bridge=yes", distanceMetres: 60),
+            NearbyFeature(name: "Grave Creek", kind: "waterway=stream", distanceMetres: 80),
+            NearbyFeature(name: "Rogue River", kind: "waterway=river", distanceMetres: 120),
+            NearbyFeature(name: "Galice", kind: "place=hamlet", distanceMetres: 4_000),
+            NearbyFeature(name: "Mount Reuben", kind: "natural=peak", distanceMetres: 4_500),
+        ]
+        #expect(PageRelevance.subjects(of: .rafting, among: features).map(\.name) == ["Grave Creek", "Rogue River"])
+        #expect(PageRelevance.subjects(of: .hiking, among: features).map(\.name) == ["Mount Reuben", "Grave Creek", "Rogue River"])
+        #expect(PageRelevance.subjects(of: .travel, among: features).map(\.name) == ["Galice"])
+    }
+
+    @Test func aFeaturesPageHasItsName() {
+        #expect(PageRelevance.isPage("Rogue River (Oregon)", for: "Rogue River"))
+        #expect(PageRelevance.isPage("Mataura River", for: "Mataura River"))
+        #expect(!PageRelevance.isPage("Rogue River Wars", for: "Rogue River"))
+        #expect(!PageRelevance.isPage("Bend", for: "Ben"))
+    }
 }

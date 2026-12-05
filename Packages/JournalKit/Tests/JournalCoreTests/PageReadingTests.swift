@@ -67,3 +67,16 @@ struct PageReadingTests {
         #expect(unreachable.isEmpty)
     }
 }
+
+struct FallbackPlanTests {
+    @Test func withoutAModelTheSearchesAreTheDaysOwnPlaces() {
+        let context = DiscoveryContext(activity: .rafting, date: Date(timeIntervalSinceReferenceDate: 800_000_000),
+                                       coordinate: Coordinate(latitude: 42.65, longitude: -123.59),
+                                       placeNames: ["Grave Creek Boat Ramp"],
+                                       features: [NearbyFeature(name: "Rogue River", kind: "waterway=river"),
+                                                  NearbyFeature(name: "rogue river", kind: "waterway=river"),
+                                                  NearbyFeature(name: "Grave Creek", kind: "waterway=stream")],
+                                       unfilledFields: [:])
+        #expect(DiscoverySteps.fallbackPlan(context).queries == ["Grave Creek Boat Ramp rafting", "Rogue River rafting", "Grave Creek rafting"])
+    }
+}

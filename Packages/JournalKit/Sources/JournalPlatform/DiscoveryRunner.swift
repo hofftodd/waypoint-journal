@@ -54,7 +54,7 @@ public struct DiscoveryRunner {
         let features = (try? await overpass.features(near: coordinate, within: 5000)) ?? []
         let specs = ActivityCatalog.fields(for: day.activity)
         let unfilled = Dictionary(uniqueKeysWithValues: specs
-            .filter { !$0.source.isMeasured && $0.kind.takesAFact && day.fields[$0.id] == nil }
+            .filter { $0.researchFills && day.fields[$0.id] == nil }
             .map { ($0.id, $0.label) })
         let context = DiscoveryContext(activity: day.activity, date: day.date, coordinate: coordinate,
                                        placeNames: day.sortedVisits.compactMap(\.name),
@@ -62,27 +62,67 @@ public struct DiscoveryRunner {
                                        lookingForCamps: Self.wantsCamps(day))
 
         // 3. Plan, then search
-        let plan = try await DiscoverySteps.plan(context, using: chain)
+        // A model that can't plan (unreachable, or a muddled reply) doesn't stop the research.
+        let plan: ResearchPlan
+        var planError: (any Error)?
+        do {
+            plan = try await DiscoverySteps.plan(context, using: chain)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            Self.log.info("research: no plan from a model (\(String(describing: error), privacy: .public)); searching for the day's place names")
+            plan = DiscoverySteps.fallbackPlan(context)
+            planError = error
+        }
         report.queries = plan.queries
-        // Pages known to be about here: within 10 km, or linked from a nearby map feature.
-        var results: [SearchResult] = (try? await wikipedia.nearby(coordinate, radiusMetres: 10000, limit: 3)) ?? []
-        let linked = features.compactMap(\.wikipedia).filter { $0.hasPrefix("en:") }.map { String($0.dropFirst(3)) }
-        results += linked.prefix(2).map { SearchResult(title: $0, url: URL(string: "https://en.wikipedia.org/wiki/\($0.replacingOccurrences(of: " ", with: "_").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? $0)")!, snippet: "", providerID: "wikipedia") }
-
-        // Text search ignores location, so its pages must show they're about here.
+        // Which pages to read, most to the point first (docs/plan.md, Discovery → Pages):
+        // the day's subject (its river, peak or hut), then what's close by, then what the
+        // model's searches found. Pages of the wrong kind are dropped throughout.
+        func result(_ title: String) -> SearchResult {
+            let path = title.replacingOccurrences(of: " ", with: "_").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title
+            return SearchResult(title: title, url: URL(string: "https://en.wikipedia.org/wiki/\(path)") ?? URL(string: "https://en.wikipedia.org/wiki/Main_Page")!,
+                                snippet: "", providerID: "wikipedia")
+        }
+        var results: [SearchResult] = []
+        func keep(_ candidates: [SearchResult], details: [String: PageDetails], limit: Int, mustBeHere: Bool) {
+            var kept = 0
+            for candidate in candidates where kept < limit {
+                let info = details[candidate.title]
+                if PageRelevance.isOffTopic(title: candidate.title, description: info?.description, for: day.activity) {
+                    Self.log.info("Skipped \(candidate.title, privacy: .public): \(info?.description ?? "wrong kind of page", privacy: .public)")
+                } else if mustBeHere, !PageRelevance.isAboutHere(title: candidate.title, pageCoordinate: info?.coordinate, day: coordinate, nearbyNames: nearbyNames) {
+                    Self.log.info("Skipped \(candidate.title, privacy: .public): not about here")
+                } else {
+                    results.append(candidate)
+                    kept += 1
+                }
+            }
+        }
         let nearbyNames = features.map(\.name) + context.placeNames + day.fieldTexts
+
+        // 1. The subject: its own page from the map, or else the page with its name.
+        for feature in PageRelevance.subjects(of: day.activity, among: features).prefix(3) {
+            if let tag = feature.wikipedia, tag.hasPrefix("en:") {
+                results.append(result(String(tag.dropFirst(3))))
+            } else if let hit = ((try? await wikipedia.search(feature.name, near: coordinate, limit: 5)) ?? [])
+                        .first(where: { PageRelevance.isPage($0.title, for: feature.name) }) {
+                let info = (try? await wikipedia.details(of: [hit.title])) ?? [:]
+                keep([hit], details: info, limit: 1, mustBeHere: true)
+            }
+        }
+        // 2. Other pages the map links to, and pages about places within 10 km.
+        let linked = features.compactMap(\.wikipedia).filter { $0.hasPrefix("en:") }.map { result(String($0.dropFirst(3))) }
+        let close = (try? await wikipedia.nearby(coordinate, radiusMetres: 10000, limit: 8)) ?? []
+        let closeDetails = (try? await wikipedia.details(of: (linked + close).map(\.title))) ?? [:]
+        keep(Array(linked.prefix(2)), details: closeDetails, limit: 2, mustBeHere: false)
+        keep(close, details: closeDetails, limit: 3, mustBeHere: false)
+
+        // 3. Text search ignores location, so its pages must show they're about here.
         for query in plan.queries {
             for (provider, limit) in [(wikipedia, 4), (wikivoyage, 2)] {
                 let found = (try? await provider.search(query, near: coordinate, limit: limit)) ?? []
-                let where_ = (try? await provider.coordinates(of: found.map(\.title))) ?? [:]
-                for result in found {
-                    if PageRelevance.isAboutHere(title: result.title, pageCoordinate: where_[result.title],
-                                                 day: coordinate, nearbyNames: nearbyNames) {
-                        results.append(result)
-                    } else {
-                        Self.log.info("Skipped \(result.title, privacy: .public): not about here")
-                    }
-                }
+                let info = (try? await provider.details(of: found.map(\.title))) ?? [:]
+                keep(found, details: info, limit: limit, mustBeHere: true)
             }
         }
         var seen = Set<String>()
@@ -122,6 +162,9 @@ public struct DiscoveryRunner {
             }
         }
         report.camps = camps.count
+        // No model answered anything, for the plan or for any page: nothing was researched.
+        // Fail, so the lookup is tried again later rather than marked done with nothing.
+        if let planError, report.readers.allSatisfy({ $0 == nil }) { throw planError }
         Self.log.info("research: \(report.pages.count) pages, \(report.proposed) facts proposed, \(report.verified) verified, \(report.misfits) misfits, read by \(Set(report.readers.compactMap { $0 }).sorted().joined(separator: ", "), privacy: .public)")
 
         // 7–8. Merge and apply

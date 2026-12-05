@@ -25,7 +25,7 @@ public struct DayFacts: Codable, Hashable, Sendable {
         if let weather { lines.append("Weather: \(weather)") }
         lines += fieldLines
         if let night { lines.append("Night: \(night)") }
-        if !facts.isEmpty { lines.append("Background: " + facts.joined(separator: "; ")) }
+        if !facts.isEmpty { lines.append("About the place (from reference pages, not from the traveller's day): " + facts.joined(separator: "; ")) }
         return lines.joined(separator: "\n")
     }
 }
@@ -50,9 +50,19 @@ public enum DayWriter {
     static let instructions = """
     You help a traveller keep a journal. From the facts given, write a short title, a 3 to 5 \
     sentence summary and up to 3 writing prompts. Use only the facts given; never invent \
-    names, numbers, people or events. Plain, warm, specific language; no exclamation marks. \
-    Prompts are open questions about the day's specifics, e.g. "What finally worked on the Shotover?".
+    names, numbers, people, sights, feelings or events. Plain, warm, specific language; no \
+    exclamation marks.
+
+    The lines before "About the place" are what the traveller did and recorded that day. \
+    "About the place" is background from reference pages: true of the place in general, not \
+    something the traveller saw, did, caught or noted. Use at most two of those facts, only \
+    ones that fit the date and activity, and word them as background about the place, never \
+    as the traveller's experience.
+
+    Prompts are open questions about what the traveller did that day, naming the day's own \
+    places. Don't ask about things that only appear under "About the place".
     """
+
 
     public static func write(_ facts: DayFacts, using chain: ResearchModelChain) async -> DayWriting {
         if let (data, modelID) = try? await chain.respond(instructions: instructions, prompt: facts.promptText, schema: schema),

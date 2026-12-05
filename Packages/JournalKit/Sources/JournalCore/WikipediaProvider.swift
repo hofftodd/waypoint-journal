@@ -81,28 +81,35 @@ public struct WikipediaProvider: SearchProvider {
         return SourceDocument(url: pageURL(page.title), title: page.title, text: page.extract ?? "")
     }
 
-    /// The primary coordinates of each page that has them, keyed by the title asked for
-    /// (redirects followed). Pages about things rather than places have none.
-    public func coordinates(of titles: [String]) async throws -> [String: Coordinate] {
+    /// Where each page is and what it's about, in a line ("river in Oregon", "high school in
+    /// Maupin"), by the title asked for: `PageRelevance` decides from these whether a page is
+    /// worth reading. Pages without coordinates or a description simply lack them.
+    public func details(of titles: [String]) async throws -> [String: PageDetails] {
         guard !titles.isEmpty else { return [:] }
         let data = try await http.data(from: apiURL([
             URLQueryItem(name: "action", value: "query"),
-            URLQueryItem(name: "prop", value: "coordinates"),
+            URLQueryItem(name: "prop", value: "coordinates|description"),
             URLQueryItem(name: "titles", value: titles.prefix(50).joined(separator: "|")),
             URLQueryItem(name: "redirects", value: "1"),
             URLQueryItem(name: "colimit", value: "50"),
             URLQueryItem(name: "format", value: "json"),
         ]))
         let reply = try JSONDecoder().decode(CoordinatesReply.self, from: data)
-        var byTitle: [String: Coordinate] = [:]
+        var byTitle: [String: PageDetails] = [:]
         for page in reply.query?.pages?.values ?? [:].values {
-            if let c = page.coordinates?.first { byTitle[page.title] = Coordinate(latitude: c.lat, longitude: c.lon) }
+            byTitle[page.title] = PageDetails(
+                coordinate: page.coordinates?.first.map { Coordinate(latitude: $0.lat, longitude: $0.lon) },
+                description: page.description)
         }
         for r in reply.query?.redirects ?? [] { byTitle[r.from] = byTitle[r.to] }
+        for n in reply.query?.normalized ?? [] { byTitle[n.from] = byTitle[n.to] }
         return byTitle
     }
 
-    // MARK: - URLs
+    /// Where each page is, by the title asked for (pages without coordinates are left out).
+    public func coordinates(of titles: [String]) async throws -> [String: Coordinate] {
+        try await details(of: titles).compactMapValues(\.coordinate)
+    }
 
     private func apiURL(_ query: [URLQueryItem]) -> URL {
         var components = URLComponents(string: "https://\(host)/w/api.php")!
@@ -161,11 +168,24 @@ private struct CoordinatesReply: Decodable {
     struct Page: Decodable {
         let title: String
         let coordinates: [Point]?
+        let description: String?
     }
     struct Redirect: Decodable { let from: String; let to: String }
     struct Query: Decodable {
         let pages: [String: Page]?
         let redirects: [Redirect]?
+        let normalized: [Redirect]?
     }
     let query: Query?
+}
+
+/// What the encyclopedia says a page is, before reading it.
+public struct PageDetails: Hashable, Sendable {
+    public var coordinate: Coordinate?
+    /// The page's one-line description: "river in Oregon, United States".
+    public var description: String?
+
+    public init(coordinate: Coordinate? = nil, description: String? = nil) {
+        self.coordinate = coordinate; self.description = description
+    }
 }
