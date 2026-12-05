@@ -31,8 +31,14 @@ swift run journal-eval \
   --real-days 3 --out ~/Desktop/journal-models.md
 ```
 
-- `--model`: `apple.device`, `apple.pcc`, or `NAME@http://host:port` for a server. The
-  server's key is read from the `JOURNAL_EVAL_API_KEY` environment variable.
+- `--model`: `apple.device`, `apple.pcc`, `NAME@http://host:port` for a server, or `haiku`
+  (Claude Haiku 5.5, optionally `haiku@low`, `@medium`, `@high` for its effort setting).
+  Haiku is there to compare against and to cost; the app itself never calls Anthropic.
+- Keys come from the environment (`JOURNAL_EVAL_API_KEY` for a server, `ANTHROPIC_API_KEY`
+  for Haiku) or from the login keychain, which keeps them off the command line:
+  `security add-generic-password -U -a "$USER" -s journal-eval-server -w` (or
+  `-s journal-eval-anthropic`). It asks for the key without showing it.
+- For a model that reports token counts, the report adds the cost per day and per year.
 - `--real-days N`: also use the N most recent days of the journal on this Mac (read only).
   Their coordinates and place names go where the app already sends them: the map and
   encyclopedia services, and the model under test.
