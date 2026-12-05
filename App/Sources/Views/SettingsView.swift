@@ -68,7 +68,8 @@ struct SettingsView: View {
             Section {
                 ForEach(ModelJob.allCases) { job in
                     Picker(job.title, selection: Binding { settings.choice(for: job) } set: { settings.setChoice($0, for: job) }) {
-                        ForEach(ModelChoice.allCases) { choice in
+                        // Private Cloud Compute needs a permission from Apple this app doesn't have.
+                        ForEach(ModelChoice.allCases.filter { $0 != .applePCC || AppleResearchModel.privateCloudComputeEntitled }) { choice in
                             Text(label(choice)).tag(choice)
                         }
                     }
@@ -81,15 +82,14 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Private Cloud Compute", isOn: $settings.useApplePCC)
-                    .disabled(!AppleResearchModel.privateCloudComputeEntitled)
+                if AppleResearchModel.privateCloudComputeEntitled {
+                    Toggle("Private Cloud Compute", isOn: $settings.useApplePCC)
+                }
                 Toggle("On this device", isOn: $settings.useAppleOnDevice)
             } header: {
                 Text("Apple models")
             } footer: {
-                Text(AppleResearchModel.privateCloudComputeEntitled
-                     ? "Free and private. These switches apply to Automatic."
-                     : "Free and private. Private Cloud Compute, Apple's larger model, needs a permission from Apple that this build doesn't have yet. These switches apply to Automatic.")
+                Text("Free and private. This switch applies to Automatic.")
             }
 
             Section {

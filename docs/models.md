@@ -19,7 +19,7 @@ Settings → **Which model does what** has a picker for each of the three steps
 |---|---|
 | Automatic | Apple's models and your server, in the order the sections below set (as before) |
 | Apple, on this device | Free, private, offline; an 8K context window |
-| Apple Private Cloud Compute | Apple's larger model. Needs the `com.apple.developer.private-cloud-compute` entitlement, which Apple grants on request; until this build has it (`WaypointPrivateCloudCompute` in Info.plist), the choice shows "not set up" |
+| Apple Private Cloud Compute | Apple's larger model. Hidden: it needs the `com.apple.developer.private-cloud-compute` entitlement, which Apple grants only to accounts in the App Store Small Business Program, and this app's account isn't joining it (decided 2026-12-05). The code stays, gated on `WaypointPrivateCloudCompute` in Info.plist |
 | My model server | An OpenAI-compatible server (ai-swap): addresses, model, context window, API key |
 | Claude Haiku (paid) | Claude Haiku 5.5 through Anthropic's API, with the user's own key |
 
