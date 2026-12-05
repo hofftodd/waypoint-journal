@@ -110,3 +110,25 @@ Reading the facts and summaries showed faults that were the app's, not any model
 - **The on-device model could write until its window overflowed,** which lost the whole
   day's research. Its replies are capped, and a failed plan falls back to searching for
   the day's own place names.
+
+## Like-for-like comparison after the fixes (2026-12-05)
+
+The same eight days, on the code with the fixes above.
+
+| | Apple on-device | Claude Haiku 5.5 | Claude Sonnet 5.5 | Claude Opus 5.5 |
+|---|---|---|---|---|
+| Activity right | 1 of 8 | 5 of 8 | 5 of 8 | 8 of 8 |
+| Facts passing the quote check | 7 of 114 | 104 of 111 | 153 of 159 | 200 of 200 |
+| Research time per day | 82 s | 77 s | 88 s | 106 s |
+| Cost per day | free | $0.005 | $0.086 | $0.19 |
+| 50 days away a year | free | $0.26 | $4.30 | $9.40 |
+
+- The on-device model still chooses "travel" for nearly every day and invents nearly every
+  quote. Its summaries are harmless but empty. It isn't usable for research or the activity.
+- Haiku and Sonnet miss the same three activities: fishing and rafting days whose only
+  evidence is a long stop by a river. The "did you go fishing?" question covers these.
+  Sonnet finds about half as many facts again as Haiku, at 16 times the cost.
+- Opus got every activity right and every quote, and writes the best summaries, at 36
+  times Haiku's cost.
+- After this run, the day's named stops were made subjects as well (a day fishing the
+  Mataura had read an art gallery, not the river). Local models are still to be tested.
