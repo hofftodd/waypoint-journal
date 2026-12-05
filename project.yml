@@ -9,7 +9,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    DEVELOPMENT_TEAM: 73JTYQP8VA   # TODD WELLER HOFFMAN (paid)
+    DEVELOPMENT_TEAM: 73JTYQP8VA   # change to your own team
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
