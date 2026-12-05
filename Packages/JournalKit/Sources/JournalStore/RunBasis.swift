@@ -17,9 +17,9 @@ public extension JournalDay {
         case EnrichmentKind.weather.rawValue: [place, over]
         case EnrichmentKind.water.rawValue, EnrichmentKind.snow.rawValue: [place, activity.rawValue, over]
         case EnrichmentKind.discovery.rawValue: [place, activity.rawValue, hasTrack]
-        case "activity": [place, track, "\((visits ?? []).count) stops", over]
+        case "activity": [place, track, "\(sortedVisits.count) stops", over]
         default:   // the summary: everything it writes from
-            [place, activity.rawValue, track, "\((visits ?? []).count) stops",
+            [place, activity.rawValue, track, "\(sortedVisits.count) stops",
              overnight?.waypoint.name ?? "-", conditions.weather == nil ? "no weather" : "weather", over]
         }
         return parts.joined(separator: " · ")

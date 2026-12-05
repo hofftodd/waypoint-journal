@@ -55,7 +55,7 @@ public final class EnrichmentRunner {
         for kind in kinds where !existing.contains(where: { $0.kind == kind }) && !day.ranOnCurrentBasis(kind.rawValue) {
             context.insert(EnrichmentTask(kind: kind, dayID: day.id, coordinate: coordinate, interval: day.interval))
         }
-        for visit in day.visits ?? [] where visit.name == nil
+        for visit in day.sortedVisits where visit.name == nil
             && !existing.contains(where: { $0.kind == .placeName && $0.targetID == visit.id }) {
             context.insert(EnrichmentTask(kind: .placeName, dayID: day.id, coordinate: visit.coordinate,
                                           interval: day.interval, targetID: visit.id))
@@ -174,7 +174,7 @@ public final class EnrichmentRunner {
                 apply(report, to: day)
             }
         case .placeName:
-            guard let visit = (day.visits ?? []).first(where: { $0.id == task.targetID }) else { return }
+            guard let visit = day.sortedVisits.first(where: { $0.id == task.targetID }) else { return }
             let location = CLLocation(latitude: visit.latitude, longitude: visit.longitude)
             if let request = MKReverseGeocodingRequest(location: location),
                let item = try await request.mapItems.first {

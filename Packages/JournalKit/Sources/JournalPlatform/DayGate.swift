@@ -137,7 +137,7 @@ public enum DayGate {
     static func attachLoggedStops(to day: JournalDay, in context: ModelContext) {
         let interval = day.interval
         for stop in loggedStops where interval.contains(stop.time) {
-            let have = (day.visits ?? []).contains { $0.coordinate.distance(to: stop.coordinate) < 100 && $0.arrival == stop.arrival }
+            let have = day.sortedVisits.contains { $0.coordinate.distance(to: stop.coordinate) < 100 && $0.arrival == stop.arrival }
             guard !have else { continue }
             let visit = PlaceVisit(coordinate: stop.coordinate, arrival: stop.arrival, departure: stop.departure)
             context.insert(visit)

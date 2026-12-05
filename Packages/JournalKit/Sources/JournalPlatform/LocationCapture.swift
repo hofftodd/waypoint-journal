@@ -78,7 +78,7 @@ public final class PlaceCapture: NSObject, CLLocationManagerDelegate {
         Task { @MainActor in
             guard let day = await DayGate.day(for: v.arrival ?? v.departure ?? .now, full: false, in: context) else { return }
             // A visit is reported on arrival (departure unknown) and again on departure: update in place.
-            let existing = (day.visits ?? []).first {
+            let existing = day.sortedVisits.first {
                 $0.coordinate.distance(to: v.coordinate) < 100 && $0.arrival == v.arrival
             }
             let visit = existing ?? PlaceVisit(coordinate: v.coordinate, arrival: v.arrival, departure: v.departure)
