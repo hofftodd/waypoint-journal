@@ -110,6 +110,15 @@ public struct DiscoveryRunner {
                 keep([hit], details: info, limit: 1, mustBeHere: true)
             }
         }
+        // The day's own stops are subjects too: "Mataura River" as a stop, when the map found
+        // no river within reach of the day's coordinate.
+        for name in context.placeNames.prefix(3) where !results.contains(where: { PageRelevance.isPage($0.title, for: name) }) {
+            if let hit = ((try? await wikipedia.search(name, near: coordinate, limit: 5)) ?? [])
+                .first(where: { PageRelevance.isPage($0.title, for: name) }) {
+                let info = (try? await wikipedia.details(of: [hit.title])) ?? [:]
+                keep([hit], details: info, limit: 1, mustBeHere: true)
+            }
+        }
         // 2. Other pages the map links to, and pages about places within 10 km.
         let linked = features.compactMap(\.wikipedia).filter { $0.hasPrefix("en:") }.map { result(String($0.dropFirst(3))) }
         let close = (try? await wikipedia.nearby(coordinate, radiusMetres: 10000, limit: 8)) ?? []

@@ -30,6 +30,11 @@ struct PageRelevanceTests {
         #expect(PageRelevance.isOffTopic(title: "Oregon", description: "U.S. state", for: .hiking))
         #expect(PageRelevance.isOffTopic(title: "Resort Radio", description: "radio station in Queenstown, New Zealand", for: .travel))
 
+        // What Haiku read for a day fishing the Mataura, in place of the river's own page.
+        #expect(PageRelevance.isOffTopic(title: "Eastern Southland Gallery", description: "art gallery in Gore, New Zealand", for: .fishing))
+        #expect(PageRelevance.isOffTopic(title: "Gore District Council", description: "territorial authority in New Zealand", for: .fishing))
+        #expect(PageRelevance.isOffTopic(title: "Queenstown Airport", description: "airport in New Zealand", for: .travel))
+
         #expect(!PageRelevance.isOffTopic(title: "Deschutes River", description: "river in Oregon, United States", for: .fishing))
         #expect(!PageRelevance.isOffTopic(title: "Tumalo Falls", description: "waterfall in Oregon", for: .hiking))
         #expect(!PageRelevance.isOffTopic(title: "Benham Falls", description: nil, for: .hiking))
@@ -59,5 +64,6 @@ struct PageRelevanceTests {
         #expect(PageRelevance.isPage("Mataura River", for: "Mataura River"))
         #expect(!PageRelevance.isPage("Rogue River Wars", for: "Rogue River"))
         #expect(!PageRelevance.isPage("Bend", for: "Ben"))
+        #expect(PageRelevance.isPage("Mount Bachelor", for: "Mt. Bachelor"))
     }
 }

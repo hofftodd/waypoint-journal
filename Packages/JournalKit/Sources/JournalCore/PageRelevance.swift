@@ -40,6 +40,7 @@ public enum PageRelevance {
         "player", "actor", "singer", "musician", "band", "album", "film", "novel", "census", "historic house",
         "u.s. state", "state of the united states", "sovereign state", "country in", "island country",
         "region of new zealand", "province of",
+        "gallery", "district council", "city council", "local government", "police station", "airport", "statue", "sculpture",
     ]
 
     /// Towns and counties are what a day of travel is about, and beside the point for a day
@@ -78,8 +79,12 @@ public enum PageRelevance {
     /// Whether `title` is the page for the feature called `name`: "Rogue River (Oregon)" for
     /// "Rogue River", but not "Rogue River Wars".
     public static func isPage(_ title: String, for name: String) -> Bool {
-        let wanted = name.lowercased().trimmingCharacters(in: .whitespaces)
-        return wanted.count >= 4 && normalized(title) == wanted
+        // Maps write "Mt. Bachelor"; the encyclopedia writes "Mount Bachelor".
+        func spelled(_ s: String) -> String {
+            normalized(s).replacingOccurrences(of: "mt. ", with: "mount ").replacingOccurrences(of: "mt ", with: "mount ")
+        }
+        let wanted = spelled(name)
+        return wanted.count >= 4 && spelled(title) == wanted
     }
 
     static func normalized(_ s: String) -> String {
