@@ -212,23 +212,34 @@ public final class JournalDay {
 
     /// Sets where the day happened by hand (docs/plan.md, Capture → Manual location): the
     /// day's coordinate, and a named stop for it. A stop with no arrival or departure is the
-    /// user's; setting the location again replaces it. Recorded visits are left alone.
+    /// user's; setting the location again moves that stop. Recorded visits are left alone.
+    /// Moved, not deleted and made again: a deleted stop can linger in `visits` until the
+    /// store catches up, and the day's screen reading it crashed build 70.
     public func setLocationByUser(_ coordinate: Coordinate, name: String?) {
         self.coordinate = coordinate
-        for visit in visits ?? [] where visit.isEnteredByUser {
-            visits?.removeAll { $0 === visit }
-            visit.modelContext?.delete(visit)
+        let name = name?.isEmpty == false ? name : nil
+        if let visit = userLocation {
+            visit.latitude = coordinate.latitude
+            visit.longitude = coordinate.longitude
+            visit.name = name
+            visit.locality = nil
+            visit.poiCategory = nil
+            return
         }
         let visit = PlaceVisit(coordinate: coordinate, arrival: nil, departure: nil)
-        visit.name = name?.isEmpty == false ? name : nil
+        visit.name = name
         if visits == nil { visits = [] }
         visits?.append(visit)
     }
 
     /// The stop the user entered with `setLocationByUser`, if any.
-    public var userLocation: PlaceVisit? { (visits ?? []).first(where: \.isEnteredByUser) }
+    public var userLocation: PlaceVisit? { liveVisits.first(where: \.isEnteredByUser) }
 
-    public var sortedVisits: [PlaceVisit] { (visits ?? []).sorted { ($0.arrival ?? .distantPast) < ($1.arrival ?? .distantPast) } }
+    public var sortedVisits: [PlaceVisit] { liveVisits.sorted { ($0.arrival ?? .distantPast) < ($1.arrival ?? .distantPast) } }
+
+    /// Stops still in the store. One deleted elsewhere (another device, through iCloud) can
+    /// stay in `visits` for a moment, and reading its fields then crashes.
+    private var liveVisits: [PlaceVisit] { (visits ?? []).filter { $0.modelContext != nil && !$0.isDeleted } }
     public var sortedPhotos: [JournalPhoto] { (photos ?? []).sorted { $0.order < $1.order } }
 
     func touch() { updatedAt = .now }
