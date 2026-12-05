@@ -49,7 +49,7 @@ public struct DraftBuilder {
             signals.workouts = workouts
             signals.furthestFromHomeMetres = DayGate.furthestFromHome(day, points: points, in: context)
             day.activityGuesses = ActivityInference.guesses(signals)
-            if let choice = await ActivityChooser.choose(signals, using: IntelligenceSettings.load().modelChain()) {
+            if let choice = await ActivityChooser.choose(signals, using: IntelligenceSettings.load().modelChain(for: .activity)) {
                 day.suggestActivity(choice.kind, source: choice.decidedBy == "rules" ? .rules : .ai, reason: choice.reason)
             }
             await suggestPhotos(photos, for: day, in: context)

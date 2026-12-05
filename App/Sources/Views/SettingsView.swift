@@ -1,4 +1,5 @@
 import SwiftUI
+import JournalCore
 import JournalPlatform
 
 /// Location capture, AI models (Apple first, then the user's own server) and discovery.
@@ -7,6 +8,7 @@ struct SettingsView: View {
     @State private var settings = IntelligenceSettings.load()
     @State private var apiKey = Keychain.get(IntelligenceSettings.apiKeyAccount) ?? ""
     @State private var urlsText = ""
+    @State private var anthropicKey = Keychain.get(IntelligenceSettings.anthropicKeyAccount) ?? ""
 
     var body: some View {
         Form {
@@ -60,7 +62,22 @@ struct SettingsView: View {
             } header: {
                 Text("Research")
             } footer: {
-                Text("Research sends place names, coordinates, the activity and the date to the sites it searches and to the AI model. It never sends your photos or your writing.")
+                Text("Research sends place names, coordinates, the activity and the date to the sites it searches and to the model you choose below. It never sends your photos or your writing.")
+            }
+
+            Section {
+                ForEach(ModelJob.allCases) { job in
+                    Picker(job.title, selection: Binding { settings.choice(for: job) } set: { settings.setChoice($0, for: job) }) {
+                        ForEach(ModelChoice.allCases) { choice in
+                            Text(label(choice)).tag(choice)
+                        }
+                    }
+                }
+                Toggle("If it can't be reached, use the on-device model", isOn: $settings.fallBackToDevice)
+            } header: {
+                Text("Which model does what")
+            } footer: {
+                Text("Automatic tries Apple's models and your server in the order set below. A model that isn't set up yet is skipped. With the fallback off, research waits and tries again later; the activity and summary fall back to the app's own rules.")
             }
 
             Section {
@@ -70,34 +87,59 @@ struct SettingsView: View {
             } header: {
                 Text("Apple models")
             } footer: {
-                if !AppleResearchModel.privateCloudComputeEntitled {
-                    Text("Private Cloud Compute isn't enabled for this build yet. Research uses the on-device model, then your model server.")
-                }
+                Text(AppleResearchModel.privateCloudComputeEntitled
+                     ? "Free and private. These switches apply to Automatic."
+                     : "Free and private. Private Cloud Compute, Apple's larger model, needs a permission from Apple that this build doesn't have yet. These switches apply to Automatic.")
             }
 
             Section {
                 Toggle("Use my model server", isOn: $settings.useOwnServer)
                 if settings.useOwnServer {
                     Toggle("Try my server first", isOn: $settings.preferOwnServer)
-                    VStack(alignment: .leading) {
-                        Text("Addresses, tried in order").font(.caption).foregroundStyle(.secondary)
-                        TextField("Server addresses", text: $urlsText, prompt: Text("http://studio.local:8080"), axis: .vertical)
-                            .labelsHidden()
-                            .lineLimit(2...4)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            .keyboardType(.URL)
-                            #endif
-                    }
-                    TextField("Model", text: $settings.serverModel)
-                        .autocorrectionDisabled()
-                    SecureField("API key", text: $apiKey)
                 }
+                VStack(alignment: .leading) {
+                    Text("Addresses, tried in order").font(.caption).foregroundStyle(.secondary)
+                    TextField("Server addresses", text: $urlsText, prompt: Text("http://studio.local:8080"), axis: .vertical)
+                        .labelsHidden()
+                        .lineLimit(2...4)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        #endif
+                }
+                TextField("Model", text: $settings.serverModel)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                LabeledContent("Context window") {
+                    TextField("Tokens", value: $settings.serverContextTokens, format: .number.grouping(.never))
+                        .multilineTextAlignment(.trailing)
+                        #if os(iOS)
+                        .keyboardType(.numberPad)
+                        #endif
+                }
+                SecureField("API key", text: $apiKey)
+                ModelTestRow(title: "Test my server") { settings.model(.ownServer) }
             } header: {
                 Text("My models")
             } footer: {
-                Text("An OpenAI-compatible server such as ai-swap. Put the home network address first and the Tailscale name next (e.g. http://studio.your-tailnet.ts.net:8080) so it still works away from home. The key is kept in iCloud Keychain.")
+                Text("An OpenAI-compatible server such as ai-swap. Put the home network address first and the Tailscale name next (e.g. http://studio.your-tailnet.ts.net:8080) so it still works away from home. Pages are cut to fit the context window, in tokens. The first switch adds the server to Automatic. The key is kept in iCloud Keychain.")
+            }
+
+            Section {
+                SecureField("Anthropic API key", text: $anthropicKey)
+                ModelTestRow(title: "Test Claude Haiku") { settings.model(.claudeHaiku) }
+                LabeledContent("Spent this month", value: Self.spend(ModelSpend.month()))
+                ForEach(ModelSpend.all().dropFirst().prefix(5), id: \.month) { entry in
+                    LabeledContent(entry.month, value: Self.spend(entry.spend))
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Claude (paid)")
+            } footer: {
+                Text("Claude Haiku 5.5 through Anthropic's API, billed to your Anthropic account. Nothing is sent to Anthropic unless you add a key and choose Claude for a job above. It then receives what any research model does: place names, coordinates, the activity, the date and the text of the pages read. Never your photos or your writing. Spend is counted on this device from the API's own token counts.")
             }
         }
         .formStyle(.grouped)
@@ -108,9 +150,54 @@ struct SettingsView: View {
             settings.serverURLs = urlsText.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.isEmpty }
         }
         .onChange(of: apiKey) { Keychain.set(apiKey, for: IntelligenceSettings.apiKeyAccount) }
+        .onChange(of: anthropicKey) { Keychain.set(anthropicKey, for: IntelligenceSettings.anthropicKeyAccount) }
+    }
+
+    /// A model's name in the pickers, saying so when it isn't set up.
+    private func label(_ choice: ModelChoice) -> String {
+        choice == .automatic || settings.model(choice) != nil ? choice.title : "\(choice.title) (not set up)"
+    }
+
+    static func spend(_ month: ModelSpend.Month) -> String {
+        guard month.usage.calls > 0 else { return "Nothing" }
+        // Under a cent is the usual case; show enough digits to mean something.
+        let dollars = month.dollars < 0.10 ? String(format: "$%.3f", month.dollars) : String(format: "$%.2f", month.dollars)
+        return "\(dollars) · \(month.usage.calls) requests"
     }
 
     static func when(_ date: Date?) -> String {
         date.map { $0.formatted(date: .omitted, time: .shortened) } ?? "Not yet"
+    }
+}
+
+/// A button that sends one small request to a model and says whether it worked.
+private struct ModelTestRow: View {
+    let title: String
+    let model: () -> (any ResearchModel)?
+    @State private var running = false
+    @State private var result: (ok: Bool, message: String)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                running = true
+                result = nil
+                Task {
+                    result = await ModelCheck.run(model())
+                    running = false
+                }
+            } label: {
+                HStack {
+                    Text(title)
+                    if running { ProgressView().controlSize(.small) }
+                }
+            }
+            .disabled(running)
+            if let result {
+                Label(result.message, systemImage: result.ok ? "checkmark.circle" : "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(result.ok ? .green : .red)
+            }
+        }
     }
 }

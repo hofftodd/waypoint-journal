@@ -202,7 +202,7 @@ public final class EnrichmentRunner {
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
             // Wait for the weather only while it hasn't failed; a failing lookup retries for hours.
             if pending.contains(where: { [.weather, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
-            let writing = await DayWriter.write(DayFacts(day), using: IntelligenceSettings.load().modelChain())
+            let writing = await DayWriter.write(DayFacts(day), using: IntelligenceSettings.load().modelChain(for: .writing))
             day.suggestTitle(writing.title)
             day.summary = writing.summary
             day.writingPrompts = writing.prompts
@@ -218,7 +218,7 @@ public final class EnrichmentRunner {
             let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
             if pending.contains(where: { [.weather, .water, .snow, .placeName, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
-            try await DiscoveryRunner(chain: settings.modelChain()).run(for: day, at: task.coordinate)
+            try await DiscoveryRunner(chain: settings.modelChain(for: .research)).run(for: day, at: task.coordinate)
         }
     }
 

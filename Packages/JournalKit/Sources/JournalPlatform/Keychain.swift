@@ -46,6 +46,13 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
     /// LAN name first, Tailscale MagicDNS name next.
     public var serverURLs: [String] = ["http://studio.local:8080"]
     public var serverModel = "qwen3.8-flash-next"
+    /// The server model's context window in tokens; pages are cut to fit it.
+    public var serverContextTokens = 32_768
+    /// Which model does each job (docs/models.md). A job not listed is automatic.
+    public var jobModels: [String: ModelChoice] = [:]
+    /// When the chosen model can't be reached, use Apple's on-device model rather than
+    /// wait (research then retries later; the activity and summary fall back to rules).
+    public var fallBackToDevice = true
     public var capture: CaptureLevel = .placesOnly
     public var stopRecordingAtBattery = 0.20
     /// Read workouts (type, route, distance, climb, heart rate) from Apple Health.
@@ -65,12 +72,16 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
         preferOwnServer = try c.decodeIfPresent(Bool.self, forKey: .preferOwnServer) ?? d.preferOwnServer
         serverURLs = try c.decodeIfPresent([String].self, forKey: .serverURLs) ?? d.serverURLs
         serverModel = try c.decodeIfPresent(String.self, forKey: .serverModel) ?? d.serverModel
+        serverContextTokens = try c.decodeIfPresent(Int.self, forKey: .serverContextTokens) ?? d.serverContextTokens
+        jobModels = try c.decodeIfPresent([String: ModelChoice].self, forKey: .jobModels) ?? d.jobModels
+        fallBackToDevice = try c.decodeIfPresent(Bool.self, forKey: .fallBackToDevice) ?? d.fallBackToDevice
         capture = try c.decodeIfPresent(CaptureLevel.self, forKey: .capture) ?? d.capture
         stopRecordingAtBattery = try c.decodeIfPresent(Double.self, forKey: .stopRecordingAtBattery) ?? d.stopRecordingAtBattery
         useHealthWorkouts = try c.decodeIfPresent(Bool.self, forKey: .useHealthWorkouts) ?? d.useHealthWorkouts
     }
 
     public static let apiKeyAccount = "model-server-api-key"
+    public static let anthropicKeyAccount = "anthropic-api-key"
     private static let defaultsKey = "IntelligenceSettings"
 
     public static func load() -> IntelligenceSettings {
@@ -83,7 +94,44 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
         UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.defaultsKey)
     }
 
-    /// The model chain these settings describe.
+    // MARK: Models
+
+    /// The model the user chose for `job`; automatic when they haven't.
+    public func choice(for job: ModelJob) -> ModelChoice { jobModels[job.rawValue] ?? .automatic }
+
+    public mutating func setChoice(_ choice: ModelChoice, for job: ModelJob) {
+        jobModels[job.rawValue] = choice == .automatic ? nil : choice
+    }
+
+    /// One configured model, or nil when it isn't set up (no key, no address, not in this build).
+    public func model(_ choice: ModelChoice) -> (any ResearchModel)? {
+        switch choice {
+        case .automatic: return nil
+        case .appleDevice: return AppleResearchModel(.onDevice)
+        case .applePCC: return AppleResearchModel.privateCloudComputeEntitled ? AppleResearchModel(.privateCloudCompute) : nil
+        case .ownServer:
+            let urls = serverURLs.compactMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
+            guard !urls.isEmpty, !serverModel.isEmpty else { return nil }
+            return OpenAICompatibleModel(baseURLs: urls, model: serverModel, apiKey: Keychain.get(Self.apiKeyAccount),
+                                         contextTokens: max(4_096, serverContextTokens))
+        case .claudeHaiku:
+            guard let key = Keychain.get(Self.anthropicKeyAccount), !key.isEmpty else { return nil }
+            return AnthropicModel(apiKey: key, onUsage: { ModelSpend.record($0, model: AnthropicModel.haikuID) })
+        }
+    }
+
+    /// The models to try, in order, for `job`. Automatic is Apple's models and the user's
+    /// server in the order Settings gives; a chosen model goes first, with the on-device
+    /// model behind it when falling back is on.
+    public func modelChain(for job: ModelJob) -> ResearchModelChain {
+        let choice = choice(for: job)
+        guard choice != .automatic, let chosen = model(choice) else { return modelChain() }
+        var models = [chosen]
+        if fallBackToDevice, choice != .appleDevice { models.append(AppleResearchModel(.onDevice)) }
+        return ResearchModelChain(models)
+    }
+
+    /// The automatic chain: Apple's models and the user's server.
     public func modelChain() -> ResearchModelChain {
         var apple: [any ResearchModel] = []
         if useApplePCC && AppleResearchModel.privateCloudComputeEntitled { apple.append(AppleResearchModel(.privateCloudCompute)) }
@@ -91,8 +139,99 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
         var own: [any ResearchModel] = []
         let urls = serverURLs.compactMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
         if useOwnServer, !urls.isEmpty {
-            own.append(OpenAICompatibleModel(baseURLs: urls, model: serverModel, apiKey: Keychain.get(Self.apiKeyAccount)))
+            own.append(OpenAICompatibleModel(baseURLs: urls, model: serverModel, apiKey: Keychain.get(Self.apiKeyAccount),
+                                             contextTokens: max(4_096, serverContextTokens)))
         }
         return ResearchModelChain(preferOwnServer ? own + apple : apple + own)
+    }
+}
+
+/// The three things the journal asks a model to do (docs/models.md).
+public enum ModelJob: String, CaseIterable, Sendable, Identifiable {
+    case activity, writing, research
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .activity: "Choose the activity"
+        case .writing: "Write the summary"
+        case .research: "Research the place"
+        }
+    }
+}
+
+/// A model the user can give a job to.
+public enum ModelChoice: String, Codable, CaseIterable, Sendable, Identifiable {
+    case automatic, appleDevice, applePCC, ownServer, claudeHaiku
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .appleDevice: "Apple, on this device"
+        case .applePCC: "Apple Private Cloud Compute"
+        case .ownServer: "My model server"
+        case .claudeHaiku: "Claude Haiku (paid)"
+        }
+    }
+}
+
+/// What the paid model has cost, by month, on this device (docs/models.md). Token counts
+/// come from the API's own replies.
+public enum ModelSpend {
+    private static let key = "modelSpend"
+
+    public struct Month: Codable, Sendable, Equatable {
+        public var usage = ModelUsage()
+        public var dollars = 0.0
+    }
+
+    static func monthKey(_ date: Date) -> String {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
+    }
+
+    public static func record(_ usage: ModelUsage, model: String, at date: Date = .now) {
+        guard model == AnthropicModel.haikuID else { return }
+        var months = stored()
+        var month = months[monthKey(date)] ?? Month()
+        month.usage = month.usage + usage
+        month.dollars += AnthropicModel.haikuPrice.dollars(usage)
+        months[monthKey(date)] = month
+        UserDefaults.standard.set(try? JSONEncoder().encode(months), forKey: key)
+    }
+
+    public static func month(_ date: Date = .now) -> Month { stored()[monthKey(date)] ?? Month() }
+
+    /// Every month with spend, newest first.
+    public static func all() -> [(month: String, spend: Month)] {
+        stored().sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
+    }
+
+    private static func stored() -> [String: Month] {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: Month].self, from: $0) } ?? [:]
+    }
+}
+
+/// Sends one tiny request to a model, for the Test buttons in Settings.
+public enum ModelCheck {
+    /// "Works (1.2 s)" or what went wrong, in words to show the user.
+    public static func run(_ model: (any ResearchModel)?) async -> (ok: Bool, message: String) {
+        guard let model else { return (false, "Not set up yet.") }
+        let start = ContinuousClock.now
+        do {
+            _ = try await model.respond(instructions: "Answer in JSON.", prompt: "Say ok.",
+                                        schema: JSONSchema(name: "ok", root: JSONSchema.object(["ok": JSONSchema.boolean("true")])))
+            let elapsed = ContinuousClock.now - start
+            return (true, String(format: "Works (%.1f s).", Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18))
+        } catch ResearchModelError.unavailable(let why) {
+            return (false, why)
+        } catch ResearchModelError.invalidOutput(let why) {
+            return (false, "It answered, but not in the form asked for: \(why)")
+        } catch ResearchModelError.quotaExceeded {
+            return (false, "Out of quota for now.")
+        } catch {
+            return (false, error.localizedDescription)
+        }
     }
 }

@@ -10,6 +10,29 @@ OpenAI-compatible server (Settings → your own server), in the order Settings g
 | Research the place | `DiscoveryRunner`, `DiscoverySteps` | Web pages in chunks, a strict JSON format | Invented quotes, facts about somewhere else, values that don't fit their field |
 | Write title, summary, prompts | `DayWriter` | The day's facts | Invented details, the prompt's own example echoed back |
 
+## Choosing in the app
+
+Settings → **Which model does what** has a picker for each of the three steps
+(`IntelligenceSettings.jobModels`, `modelChain(for:)`):
+
+| Choice | What it is |
+|---|---|
+| Automatic | Apple's models and your server, in the order the sections below set (as before) |
+| Apple, on this device | Free, private, offline; an 8K context window |
+| Apple Private Cloud Compute | Apple's larger model. Needs the `com.apple.developer.private-cloud-compute` entitlement, which Apple grants on request; until this build has it (`WaypointPrivateCloudCompute` in Info.plist), the choice shows "not set up" |
+| My model server | An OpenAI-compatible server (ai-swap): addresses, model, context window, API key |
+| Claude Haiku (paid) | Claude Haiku 5.5 through Anthropic's API, with the user's own key |
+
+A chosen model goes first, with the on-device model behind it unless "If it can't be
+reached, use the on-device model" is off; then research waits and retries, and the activity
+and summary fall back to the app's rules. A choice that isn't set up falls back to Automatic.
+
+**Test** buttons send one small request (`ModelCheck`) and show the result or the error.
+
+**Claude** is the only choice that costs money. Nothing goes to Anthropic unless the user
+adds a key and picks Claude for a step. `ModelSpend` adds up the token counts the API
+returns and Settings shows the month's spend (on this device). The key is in iCloud Keychain.
+
 ## Chunks are sized per model
 
 A page is cut to the context window of the model that reads it (`DiscoverySteps.read`): a

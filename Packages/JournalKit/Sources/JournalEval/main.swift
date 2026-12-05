@@ -123,6 +123,9 @@ while !arguments.isEmpty {
 }
 if modelSpecs.isEmpty { modelSpecs = ["apple.device"] }
 
+/// Token meters of the models that report usage, by model id.
+var meters: [String: (meter: UsageMeter, price: ModelPrice)] = [:]
+
 @MainActor func model(for spec: String) -> any ResearchModel {
     switch spec {
     case "haiku", "haiku@low", "haiku@medium", "haiku@high":
@@ -133,7 +136,10 @@ if modelSpecs.isEmpty { modelSpecs = ["apple.device"] }
             """); exit(2)
         }
         let effort = spec.split(separator: "@").dropFirst().first.map(String.init)
-        return AnthropicModel(model: AnthropicModel.haiku.id, price: AnthropicModel.haiku.price, apiKey: key, effort: effort)
+        let meter = UsageMeter()
+        let haiku = AnthropicModel(apiKey: key, effort: effort, onUsage: { meter.add($0) })
+        meters[haiku.id] = (meter, AnthropicModel.haikuPrice)
+        return haiku
     case "apple.device": return AppleResearchModel(.onDevice)
     case "apple.pcc": return AppleResearchModel(.privateCloudCompute)
     default:
@@ -220,7 +226,7 @@ struct StepResult: Codable {
     var wroteWith: String?
     var writingSeconds: Double?
     /// Tokens the model reported for this day, all steps (metered models only).
-    var usage: Usage?
+    var usage: ModelUsage?
     var dollars: Double?
 
     struct Research: Codable {
@@ -280,7 +286,7 @@ for candidate in candidates {
     }
     for c in cases {
         var result = StepResult(model: candidate.id, caseID: c.id)
-        let usedBefore = (candidate as? any MeteredModel)?.usage()
+        let usedBefore = meters[candidate.id]?.meter.usage()
         print("   \(c.id)", terminator: "")
 
         if steps.contains("activity") {
@@ -330,8 +336,8 @@ for candidate in candidates {
             result.wroteWith = writing?.modelID
             print("  wrote \"\(writing?.title ?? "")\"", terminator: "")
         }
-        if let metered = candidate as? any MeteredModel, let usedBefore {
-            let used = metered.usage() - usedBefore
+        if let metered = meters[candidate.id], let usedBefore {
+            let used = metered.meter.usage() - usedBefore
             result.usage = used
             result.dollars = metered.price.dollars(used)
             print(String(format: "  $%.4f", metered.price.dollars(used)), terminator: "")
@@ -374,7 +380,7 @@ out += "\n\"Passed quote check\" means the quote the model gave is really on the
 
 for id in modelIDs {
     let mine = results.filter { $0.model == id && $0.usage != nil }
-    guard !mine.isEmpty, let total = mine.compactMap(\.usage).reduce(nil, { ($0 ?? Usage()) + $1 }) else { continue }
+    guard !mine.isEmpty, let total = mine.compactMap(\.usage).reduce(nil, { ($0 ?? ModelUsage()) + $1 }) else { continue }
     let dollars = mine.compactMap(\.dollars).reduce(0, +), perDay = dollars / Double(mine.count)
     out += "\n## Cost of \(id)\n\n"
     out += "- **This run:** \(mine.count) days, \(total.calls) requests, \(total.inputTokens.formatted()) input and \(total.outputTokens.formatted()) output tokens, \(String(format: "$%.4f", dollars)).\n"
