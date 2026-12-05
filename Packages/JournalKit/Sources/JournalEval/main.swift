@@ -110,7 +110,8 @@ while !arguments.isEmpty {
     default:
         print("""
         usage: journal-eval --model <spec> [--model <spec> …] [--out report.md]
-          <spec>        apple.device | apple.pcc | NAME@http://host:port   (an OpenAI-compatible server)
+          <spec>        apple.device | apple.pcc | haiku[@low|medium|high] | NAME@http://host:port (an OpenAI-compatible server)
+                        Keys come from the keychain: services journal-eval-anthropic and journal-eval-server.
           --real-days N also use the N most recent days of the journal on this Mac (read only)
           --only STEP   activity | research | writing (repeatable; default all)
           --case ID     \(builtIn.map(\.id).joined(separator: " | ")) (repeatable; default all)
@@ -124,6 +125,15 @@ if modelSpecs.isEmpty { modelSpecs = ["apple.device"] }
 
 @MainActor func model(for spec: String) -> any ResearchModel {
     switch spec {
+    case "haiku", "haiku@low", "haiku@medium", "haiku@high":
+        guard let key = secret(environment: "ANTHROPIC_API_KEY", keychainService: "journal-eval-anthropic") else {
+            print("""
+            No Anthropic API key. Put one in the keychain (it asks for the key without showing it):
+              security add-generic-password -U -a "$USER" -s journal-eval-anthropic -w
+            """); exit(2)
+        }
+        let effort = spec.split(separator: "@").dropFirst().first.map(String.init)
+        return AnthropicModel(model: AnthropicModel.haiku.id, price: AnthropicModel.haiku.price, apiKey: key, effort: effort)
     case "apple.device": return AppleResearchModel(.onDevice)
     case "apple.pcc": return AppleResearchModel(.privateCloudCompute)
     default:
@@ -131,7 +141,7 @@ if modelSpecs.isEmpty { modelSpecs = ["apple.device"] }
         guard parts.count == 2, let url = URL(string: parts[1]) else {
             print("Can't read model \(spec): expected NAME@http://host:port"); exit(2)
         }
-        return OpenAICompatibleModel(baseURLs: [url], model: parts[0], apiKey: ProcessInfo.processInfo.environment["JOURNAL_EVAL_API_KEY"],
+        return OpenAICompatibleModel(baseURLs: [url], model: parts[0], apiKey: secret(environment: "JOURNAL_EVAL_API_KEY", keychainService: "journal-eval-server"),
                                      contextTokens: serverContext, timeout: serverTimeout)
     }
 }
@@ -209,6 +219,9 @@ struct StepResult: Codable {
     var prompts: [String]?
     var wroteWith: String?
     var writingSeconds: Double?
+    /// Tokens the model reported for this day, all steps (metered models only).
+    var usage: Usage?
+    var dollars: Double?
 
     struct Research: Codable {
         var seconds: Double
@@ -252,8 +265,8 @@ let steps = only.isEmpty ? ["activity", "research", "writing"] : only
 let http = CachingHTTP()
 var results: [StepResult] = []
 
-for spec in modelSpecs {
-    let candidate = model(for: spec)
+let candidates = modelSpecs.map { model(for: $0) }
+for candidate in candidates {
     let chain = ResearchModelChain([candidate])
     print("== \(candidate.id)")
     // One small question first: an unreachable model shouldn't cost a timeout per case.
@@ -267,6 +280,7 @@ for spec in modelSpecs {
     }
     for c in cases {
         var result = StepResult(model: candidate.id, caseID: c.id)
+        let usedBefore = (candidate as? any MeteredModel)?.usage()
         print("   \(c.id)", terminator: "")
 
         if steps.contains("activity") {
@@ -316,6 +330,12 @@ for spec in modelSpecs {
             result.wroteWith = writing?.modelID
             print("  wrote \"\(writing?.title ?? "")\"", terminator: "")
         }
+        if let metered = candidate as? any MeteredModel, let usedBefore {
+            let used = metered.usage() - usedBefore
+            result.usage = used
+            result.dollars = metered.price.dollars(used)
+            print(String(format: "  $%.4f", metered.price.dollars(used)), terminator: "")
+        }
         print("")
         results.append(result)
         // Saved as it goes: a long run that's stopped still leaves what it finished.
@@ -329,9 +349,14 @@ func average(_ values: [Double]) -> String {
     values.isEmpty ? "–" : String(format: "%.0f s", values.reduce(0, +) / Double(values.count))
 }
 
+func cost(_ results: [StepResult]) -> String {
+    let priced = results.compactMap(\.dollars)
+    return priced.isEmpty ? "free" : String(format: "$%.4f", priced.reduce(0, +) / Double(priced.count))
+}
+
 var out = "# Journal model comparison\n\n\(Date.now.formatted(date: .abbreviated, time: .shortened)) · \(cases.count) days · steps: \(steps.sorted().joined(separator: ", "))\n\n"
-out += "## Summary\n\n| Model | Activity right | Facts proposed | Passed quote check | Didn't fit field | Bad replies | Research time / day | Summary written by model | Writing time |\n|---|---|---|---|---|---|---|---|---|\n"
-let modelIDs = modelSpecs.map { model(for: $0).id }
+out += "## Summary\n\n| Model | Activity right | Facts proposed | Passed quote check | Didn't fit field | Bad replies | Research time / day | Summary written by model | Writing time | Cost / day |\n|---|---|---|---|---|---|---|---|---|---|\n"
+let modelIDs = candidates.map(\.id)
 for id in modelIDs {
     let mine = results.filter { $0.model == id }
     let activity = mine.filter { $0.chose != nil }
@@ -343,9 +368,19 @@ for id in modelIDs {
     out += "| \(id) | \(activity.isEmpty ? "–" : "\(right)/\(activity.count) (\(byModel) by the model)") "
     out += "| \(research.map(\.proposed).reduce(0, +)) | \(research.map(\.verified).reduce(0, +)) | \(research.map(\.misfits).reduce(0, +)) "
     out += "| \(research.map(\.invalidReplies).reduce(0, +))\(failed > 0 ? " (+\(failed) days failed)" : "") | \(average(research.map(\.seconds))) "
-    out += "| \(written.isEmpty ? "–" : "\(written.filter { $0.wroteWith == id }.count)/\(written.count)") | \(average(mine.compactMap(\.writingSeconds))) |\n"
+    out += "| \(written.isEmpty ? "–" : "\(written.filter { $0.wroteWith == id }.count)/\(written.count)") | \(average(mine.compactMap(\.writingSeconds))) | \(cost(mine)) |\n"
 }
 out += "\n\"Passed quote check\" means the quote the model gave is really on the page. It doesn't mean the fact is about the right place or worth keeping: read the facts below for that.\n"
+
+for id in modelIDs {
+    let mine = results.filter { $0.model == id && $0.usage != nil }
+    guard !mine.isEmpty, let total = mine.compactMap(\.usage).reduce(nil, { ($0 ?? Usage()) + $1 }) else { continue }
+    let dollars = mine.compactMap(\.dollars).reduce(0, +), perDay = dollars / Double(mine.count)
+    out += "\n## Cost of \(id)\n\n"
+    out += "- **This run:** \(mine.count) days, \(total.calls) requests, \(total.inputTokens.formatted()) input and \(total.outputTokens.formatted()) output tokens, \(String(format: "$%.4f", dollars)).\n"
+    out += "- **Per journaled day:** \(String(format: "$%.4f", perDay)) (\((total.inputTokens / mine.count).formatted()) input, \((total.outputTokens / mine.count).formatted()) output tokens), for all three steps run once.\n"
+    out += "- **Per year:** \(String(format: "$%.2f", perDay * 50)) for 50 days away, \(String(format: "$%.2f", perDay * 150)) for 150. The app re-runs steps when a day's inputs change, so allow two to three times that.\n"
+}
 
 for c in cases {
     out += "\n## \(c.name)\n\n\(c.activity.title) · \(c.date) · \(String(format: "%.3f, %.3f", c.latitude, c.longitude))\n"
@@ -369,6 +404,9 @@ for c in cases {
             out += "- **Title:** \(r.title ?? "")\(r.wroteWith == id ? "" : " *(the app's template: the model's reply couldn't be used)*")\n"
             out += "- **Summary:** \(summary)\n"
             if let prompts = r.prompts, !prompts.isEmpty { out += "- **Prompts:** \(prompts.joined(separator: " / "))\n" }
+        }
+        if let usage = r.usage, let dollars = r.dollars {
+            out += "- **Cost:** \(String(format: "$%.4f", dollars)) (\(usage.calls) requests, \(usage.inputTokens.formatted()) in, \(usage.outputTokens.formatted()) out)\n"
         }
     }
 }
