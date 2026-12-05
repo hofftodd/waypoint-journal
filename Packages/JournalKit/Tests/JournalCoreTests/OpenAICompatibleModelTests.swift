@@ -237,3 +237,14 @@ private extension JSONValue {
 
     subscript(key: String) -> JSONValue? { objectValue?[key] }
 }
+
+struct ServerAddressTests {
+    @Test func addressesAreTakenAsTyped() {
+        #expect(OpenAICompatibleModel.baseURL(from: "studio.example.ts.net:8080")?.absoluteString == "http://studio.example.ts.net:8080")
+        #expect(OpenAICompatibleModel.baseURL(from: " http://studio.local:8080/ ")?.absoluteString == "http://studio.local:8080")
+        #expect(OpenAICompatibleModel.baseURL(from: "https://models.example.com/v1/")?.absoluteString == "https://models.example.com")
+        #expect(OpenAICompatibleModel.baseURL(from: "192.168.1.20:8080")?.absoluteString == "http://192.168.1.20:8080")
+        #expect(OpenAICompatibleModel.baseURL(from: "") == nil)
+        #expect(OpenAICompatibleModel.baseURL(from: "   ") == nil)
+    }
+}

@@ -110,7 +110,7 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
         case .appleDevice: return AppleResearchModel(.onDevice)
         case .applePCC: return AppleResearchModel.privateCloudComputeEntitled ? AppleResearchModel(.privateCloudCompute) : nil
         case .ownServer:
-            let urls = serverURLs.compactMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
+            let urls = serverURLs.compactMap(OpenAICompatibleModel.baseURL(from:))
             guard !urls.isEmpty, !serverModel.isEmpty else { return nil }
             return OpenAICompatibleModel(baseURLs: urls, model: serverModel, apiKey: Keychain.get(Self.apiKeyAccount),
                                          contextTokens: max(4_096, serverContextTokens))
@@ -137,7 +137,7 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
         if useApplePCC && AppleResearchModel.privateCloudComputeEntitled { apple.append(AppleResearchModel(.privateCloudCompute)) }
         if useAppleOnDevice { apple.append(AppleResearchModel(.onDevice)) }
         var own: [any ResearchModel] = []
-        let urls = serverURLs.compactMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
+        let urls = serverURLs.compactMap(OpenAICompatibleModel.baseURL(from:))
         if useOwnServer, !urls.isEmpty {
             own.append(OpenAICompatibleModel(baseURLs: urls, model: serverModel, apiKey: Keychain.get(Self.apiKeyAccount),
                                              contextTokens: max(4_096, serverContextTokens)))

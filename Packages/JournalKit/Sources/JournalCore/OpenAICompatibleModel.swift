@@ -58,6 +58,7 @@ public struct OpenAICompatibleModel: ResearchModel {
 
     public func respond(instructions: String, prompt: String, schema: JSONSchema) async throws -> Data {
         var tried: [String] = []
+        var lastFailure: String?
         for base in baseURLs {
             tried.append(base.absoluteString)
             let url = Self.endpoint(base)
@@ -70,12 +71,29 @@ public struct OpenAICompatibleModel: ResearchModel {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
+                lastFailure = error.localizedDescription
                 continue        // connection refused, timeout, DNS: the next base URL
             }
             // Any status means the server is there, so this is its answer.
             return try await answer(reply, at: url, instructions: instructions, prompt: prompt, schema: schema)
         }
-        throw ResearchModelError.unavailable("no model server answered at \(tried.joined(separator: ", "))")
+        // Say why, not only where: "could not connect" and "a secure connection is required"
+        // need different fixes.
+        throw ResearchModelError.unavailable("no model server answered at \(tried.joined(separator: ", "))"
+                                             + (lastFailure.map { " (\($0))" } ?? ""))
+    }
+
+    /// A server address as the user typed it, made into a base URL: "studio.local:8080"
+    /// gets "http://", and a trailing "/" or "/v1" is dropped (the path is added per request).
+    /// Nil for something that isn't an address.
+    public static func baseURL(from text: String) -> URL? {
+        var address = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty else { return nil }
+        if !address.lowercased().hasPrefix("http://") && !address.lowercased().hasPrefix("https://") { address = "http://" + address }
+        while address.hasSuffix("/") { address.removeLast() }
+        if address.lowercased().hasSuffix("/v1") { address.removeLast(3) }
+        guard let url = URL(string: address), let host = url.host(), !host.isEmpty else { return nil }
+        return url
     }
 
     // MARK: - Request

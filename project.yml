@@ -57,6 +57,15 @@ targets:
         NSHealthShareUsageDescription: Waypoint Journal reads your workouts (type, route, distance, climb, heart rate and energy) to fill in hikes, rides and other days. It never writes to Health.
         NSHealthUpdateUsageDescription: Waypoint Journal only reads your workouts; it never writes to Health.
         NSMotionUsageDescription: Waypoint Journal uses motion activity to tell walking, cycling and driving apart when it guesses the day's activity.
+        NSLocalNetworkUsageDescription: Waypoint Journal connects to your own model server on your network, if you set one up in Settings.
+        # The user's own model server speaks plain http: on the home network (studio.local,
+        # an address) and over Tailscale (a *.ts.net name). Everything else stays https-only.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
         UIBackgroundModes: [location, fetch, remote-notification, processing]
         BGTaskSchedulerPermittedIdentifiers: [com.hoffmannet.WaypointJournal.enrich]
     settings:
