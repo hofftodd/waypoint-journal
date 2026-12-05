@@ -30,7 +30,13 @@ struct Case: Codable {
     var skiRuns: Int?
     var kmFromHome: Double?
 
-    var day: Date { (try? Date.ISO8601FormatStyle().year().month().day().parse(date)) ?? .now }
+    /// Noon local time on the date: the ISO parser alone gives midnight UTC, which is the
+    /// evening before in American time zones (the first runs wrote "Friday" for a Saturday).
+    var day: Date {
+        let parts = date.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return .now }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) ?? .now
+    }
     var coordinate: Coordinate { Coordinate(latitude: latitude, longitude: longitude) }
 
     var signals: DaySignals {
