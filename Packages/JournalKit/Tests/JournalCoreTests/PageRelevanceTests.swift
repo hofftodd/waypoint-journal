@@ -46,6 +46,16 @@ struct PageRelevanceTests {
         #expect(!PageRelevance.isOffTopic(title: "Maupin, Oregon", description: "city in Wasco County, Oregon", for: .roadTrip))
     }
 
+    // What all six local models read for a day rafting the Rogue.
+    @Test func mountainsAreForDaysOnLandNotOnTheWater() {
+        #expect(PageRelevance.isOffTopic(title: "Horse Range (Oregon)", description: "Mountain range in Oregon, United States", for: .rafting))
+        #expect(PageRelevance.isOffTopic(title: "Horse Range (Oregon)", description: "Mountain range in Oregon, United States", for: .fishing))
+        #expect(!PageRelevance.isOffTopic(title: "Horse Range (Oregon)", description: "Mountain range in Oregon, United States", for: .hiking))
+        #expect(!PageRelevance.isOffTopic(title: "Mount Bachelor", description: "mountain in Oregon, United States", for: .skiing))
+        #expect(!PageRelevance.isOffTopic(title: "Rogue River (Oregon)", description: "river in Oregon, United States", for: .rafting))
+        #expect(!PageRelevance.isOffTopic(title: "Rainie Falls", description: "waterfall on the Rogue River", for: .rafting))
+    }
+
     @Test func theSubjectOfTheDayComesFirst() {
         let features = [
             NearbyFeature(name: "Grave Creek Bridge", kind: "bridge=yes", distanceMetres: 60),

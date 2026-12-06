@@ -47,6 +47,10 @@ public enum PageRelevance {
     /// on a river or a trail.
     static let settlements = ["county in", "city in", "town in", "census-designated place", "unincorporated community"]
 
+    /// Mountains are what a hike or a ski day is about, and beside the point for a day on the
+    /// water: every model read "Horse Range (Oregon)" for a day rafting the Rogue.
+    static let highGround = ["mountain range", "mountain in", "mountains in", "mountain of", "summit in", "peak in", "hill in", "ridge in"]
+
     /// Whether a page is the wrong kind of thing to read for a journal day, from its title
     /// and the encyclopedia's one-line description. A page with no description is kept.
     public static func isOffTopic(title: String, description: String?, for activity: ActivityKind) -> Bool {
@@ -54,6 +58,7 @@ public enum PageRelevance {
         if let first = title.split(separator: " ").first, first.count == 4, let year = Int(first), (1500...2200).contains(year) { return true }
         let text = (title + " | " + (description ?? "")).lowercased()
         if offTopic.contains(where: { text.contains($0) }) { return true }
+        if [.fishing, .rafting].contains(activity), highGround.contains(where: { text.contains($0) }) { return true }
         let outdoors = ![.travel, .roadTrip, .home].contains(activity)
         return outdoors && settlements.contains { text.contains($0) }
     }
