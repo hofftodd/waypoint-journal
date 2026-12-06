@@ -144,18 +144,16 @@ var meters: [String: (meter: UsageMeter, price: ModelPrice)] = [:]
         // Model id and dollars per million tokens (input, output).
         let known: [String: (id: String, price: ModelPrice)] = [
             "haiku": (AnthropicModel.haikuID, AnthropicModel.haikuPrice),
-            "sonnet": ("claude-sonnet-5-5", ModelPrice(input: 2.00, output: 10.00)),
-            "opus": ("claude-opus-5-5", ModelPrice(input: 4.00, output: 20.00)),
+            "sonnet": (AnthropicModel.sonnetID, AnthropicModel.sonnetPrice),
+            "opus": (AnthropicModel.opusID, AnthropicModel.opusPrice),
         ]
         let parts = claude.split(separator: "@").map(String.init)
         guard let chosen = known[parts[0]], parts.count == 1 || ["low", "medium", "high"].contains(parts[1]) else {
             print("Can't read model \(spec): expected haiku, sonnet or opus, optionally @low, @medium or @high"); exit(2)
         }
         let meter = UsageMeter()
-        var model = AnthropicModel(model: chosen.id, apiKey: key, effort: parts.count > 1 ? parts[1] : nil, onUsage: { meter.add($0) })
-        // Sonnet and Opus can decline a request; have the API retry a declined one on its
-        // fallback model. Haiku has no server-side fallback.
-        model.serverFallback = parts[0] != "haiku"
+        // Sonnet and Opus turn on the API's server-side fallback themselves (AnthropicModel.init).
+        let model = AnthropicModel(model: chosen.id, apiKey: key, effort: parts.count > 1 ? parts[1] : nil, onUsage: { meter.add($0) })
         meters[model.id] = (meter, chosen.price)
         return model
     case "apple.device": return AppleResearchModel(.onDevice)

@@ -22,6 +22,8 @@ Settings → **Which model does what** has a picker for each of the three steps
 | Apple Private Cloud Compute | Apple's larger model. Hidden: it needs the `com.apple.developer.private-cloud-compute` entitlement, which Apple grants only to accounts in the App Store Small Business Program, and this app's account isn't joining it (decided 2026-12-05). The code stays, gated on `WaypointPrivateCloudCompute` in Info.plist |
 | My model server | An OpenAI-compatible server (ai-swap): addresses, model, context window, API key |
 | Claude Haiku (paid) | Claude Haiku 5.5 through Anthropic's API, with the user's own key |
+| Claude Sonnet (paid) | Claude Sonnet 5.5, same key: about 17 times Haiku's cost for a day |
+| Claude Opus (paid) | Claude Opus 5.5, same key: about 36 times Haiku's cost; the only model that got every activity and quote right |
 
 A chosen model goes first, with the on-device model behind it unless "If it can't be
 reached, use the on-device model" is off; then research waits and retries, and the activity
@@ -37,7 +39,8 @@ that can't be reached at all falls back.
 
 **Claude** is the only choice that costs money. Nothing goes to Anthropic unless the user
 adds a key and picks Claude for a step. `ModelSpend` adds up the token counts the API
-returns and Settings shows the month's spend (on this device). The key is in iCloud Keychain.
+returns, each model at its own price (`AnthropicModel.price(of:)`), and Settings shows the
+month's spend for all three together (on this device). The key is in iCloud Keychain.
 
 ## Chunks are sized per model
 
@@ -62,7 +65,7 @@ swift run journal-eval \
 
 - `--model`: `apple.device`, `apple.pcc`, `NAME@http://host:port` for a server, `haiku`, `sonnet` (Claude Sonnet 5.5) or `opus` (Claude Opus 5.5)
   (Claude Haiku 5.5, optionally `haiku@low`, `@medium`, `@high` for its effort setting).
-  Haiku is there to compare against and to cost; the app itself never calls Anthropic.
+  The app calls Anthropic only when the user adds a key and picks a Claude model for a step.
 - Keys come from the environment (`JOURNAL_EVAL_API_KEY` for a server, `ANTHROPIC_API_KEY`
   for Haiku) or from the login keychain, which keeps them off the command line:
   `security add-generic-password -U -a "$USER" -s journal-eval-server -w` (or
@@ -173,7 +176,8 @@ included).
   evidence is a long stop by a river. Most call the Deschutes and Mataura days "travel",
   and most call the Rogue "fishing".
 - The named stops as subjects worked: every model read the Mataura River, not a gallery.
-  Every model also read "Horse Range (Oregon)" for the Rogue day. That page is off-topic,
-  so the app's page choice, not the model, needs to drop it.
+  Every model also read "Horse Range (Oregon)" for the Rogue day. Mountain pages are now
+  dropped on fishing and rafting days (`PageRelevance.highGround`); a re-run of the Rogue
+  day no longer reads it.
 - Setup: `--model NAME@http://mini-ubuntu.local:8080`, context 32,768, one model loaded
   at a time; flint took 12.8 minutes for one day, the full six about 9.5 hours.

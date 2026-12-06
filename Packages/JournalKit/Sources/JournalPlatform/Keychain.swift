@@ -114,9 +114,9 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
             guard !urls.isEmpty, !serverModel.isEmpty else { return nil }
             return OpenAICompatibleModel(baseURLs: urls, model: serverModel, apiKey: Keychain.get(Self.apiKeyAccount),
                                          contextTokens: max(4_096, serverContextTokens))
-        case .claudeHaiku:
-            guard let key = Keychain.get(Self.anthropicKeyAccount), !key.isEmpty else { return nil }
-            return AnthropicModel(apiKey: key, onUsage: { ModelSpend.record($0, model: AnthropicModel.haikuID) })
+        case .claudeHaiku, .claudeSonnet, .claudeOpus:
+            guard let id = choice.anthropicModelID, let key = Keychain.get(Self.anthropicKeyAccount), !key.isEmpty else { return nil }
+            return AnthropicModel(model: id, apiKey: key, onUsage: { ModelSpend.record($0, model: id) })
         }
     }
 
@@ -162,7 +162,7 @@ public enum ModelJob: String, CaseIterable, Sendable, Identifiable {
 
 /// A model the user can give a job to.
 public enum ModelChoice: String, Codable, CaseIterable, Sendable, Identifiable {
-    case automatic, appleDevice, applePCC, ownServer, claudeHaiku
+    case automatic, appleDevice, applePCC, ownServer, claudeHaiku, claudeSonnet, claudeOpus
     public var id: String { rawValue }
 
     public var title: String {
@@ -172,11 +172,23 @@ public enum ModelChoice: String, Codable, CaseIterable, Sendable, Identifiable {
         case .applePCC: "Apple Private Cloud Compute"
         case .ownServer: "My model server"
         case .claudeHaiku: "Claude Haiku (paid)"
+        case .claudeSonnet: "Claude Sonnet (paid, about 17× Haiku)"
+        case .claudeOpus: "Claude Opus (paid, about 36× Haiku)"
+        }
+    }
+
+    /// The Anthropic model behind a Claude choice; nil for the others.
+    public var anthropicModelID: String? {
+        switch self {
+        case .claudeHaiku: AnthropicModel.haikuID
+        case .claudeSonnet: AnthropicModel.sonnetID
+        case .claudeOpus: AnthropicModel.opusID
+        default: nil
         }
     }
 }
 
-/// What the paid model has cost, by month, on this device (docs/models.md). Token counts
+/// What the paid models have cost, by month, on this device (docs/models.md). Token counts
 /// come from the API's own replies.
 public enum ModelSpend {
     private static let key = "modelSpend"
@@ -192,11 +204,11 @@ public enum ModelSpend {
     }
 
     public static func record(_ usage: ModelUsage, model: String, at date: Date = .now) {
-        guard model == AnthropicModel.haikuID else { return }
+        guard let price = AnthropicModel.price(of: model) else { return }
         var months = stored()
         var month = months[monthKey(date)] ?? Month()
         month.usage = month.usage + usage
-        month.dollars += AnthropicModel.haikuPrice.dollars(usage)
+        month.dollars += price.dollars(usage)
         months[monthKey(date)] = month
         UserDefaults.standard.set(try? JSONEncoder().encode(months), forKey: key)
     }

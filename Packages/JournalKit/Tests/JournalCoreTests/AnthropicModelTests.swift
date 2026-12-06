@@ -47,6 +47,24 @@ struct AnthropicModelTests {
         #expect(abs(AnthropicModel.haikuPrice.dollars(meter.total) - 0.00027) < 1e-9)
     }
 
+    @Test func sonnetAndOpusAskForTheServerSideFallbackAndHaveTheirOwnPrices() async throws {
+        for (id, price) in [(AnthropicModel.sonnetID, 0.0054), (AnthropicModel.opusID, 0.0108)] {
+            let poster = FakePoster([(200, ok)])
+            _ = try await AnthropicModel(model: id, apiKey: "test-key", poster: poster).respond(instructions: "Research.", prompt: "Plan.", schema: schema)
+            let body = try #require(poster.bodies.first)
+            #expect(body["model"] == .string(id))
+            #expect(body["fallbacks"] == .string("default"))
+            #expect(poster.headers.first?["anthropic-beta"] == "server-side-fallback-2026-07-01")
+            let dollars = try #require(AnthropicModel.price(of: id)).dollars(ModelUsage(calls: 1, inputTokens: 1200, outputTokens: 300))
+            #expect(abs(dollars - price) < 1e-9)
+        }
+        // Haiku has no server-side fallback, and a model the app doesn't know has no price.
+        let poster = FakePoster([(200, ok)])
+        _ = try await AnthropicModel(apiKey: "test-key", poster: poster).respond(instructions: "Research.", prompt: "Plan.", schema: schema)
+        #expect(poster.bodies.first?["fallbacks"] == nil)
+        #expect(AnthropicModel.price(of: "claude-something-else") == nil)
+    }
+
     @Test func aBadKeyIsUnavailableWithTheApisMessage() async {
         let poster = FakePoster([(401, #"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#)])
         await #expect(throws: ResearchModelError.unavailable("Anthropic API 401: invalid x-api-key")) {

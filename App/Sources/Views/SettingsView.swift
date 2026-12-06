@@ -131,6 +131,8 @@ struct SettingsView: View {
             Section {
                 SecureField("Anthropic API key", text: $anthropicKey)
                 ModelTestRow(title: "Test Claude Haiku") { settings.model(.claudeHaiku) }
+                ModelTestRow(title: "Test Claude Sonnet") { settings.model(.claudeSonnet) }
+                ModelTestRow(title: "Test Claude Opus") { settings.model(.claudeOpus) }
                 LabeledContent("Spent this month", value: Self.spend(ModelSpend.month()))
                 ForEach(ModelSpend.all().dropFirst().prefix(5), id: \.month) { entry in
                     LabeledContent(entry.month, value: Self.spend(entry.spend))
@@ -139,7 +141,7 @@ struct SettingsView: View {
             } header: {
                 Text("Claude (paid)")
             } footer: {
-                Text("Claude Haiku 5.5 through Anthropic's API, billed to your Anthropic account. Nothing is sent to Anthropic unless you add a key and choose Claude for a job above. It then receives what any research model does: place names, coordinates, the activity, the date and the text of the pages read. Never your photos or your writing. Spend is counted on this device from the API's own token counts.")
+                Text("Claude Haiku, Sonnet or Opus 5.5 through Anthropic's API, billed to your Anthropic account. In the comparison a day cost about half a cent on Haiku, 9 cents on Sonnet and 19 cents on Opus; Opus got every activity and every quote right. Nothing is sent to Anthropic unless you add a key and choose Claude for a job above. It then receives what any research model does: place names, coordinates, the activity, the date and the text of the pages read. Never your photos or your writing. Spend is counted on this device from the API's own token counts, all three models together.")
             }
         }
         .formStyle(.grouped)

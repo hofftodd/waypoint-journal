@@ -41,6 +41,16 @@ public struct AnthropicModel: ResearchModel {
     /// Claude Haiku 5.5 and its price for prompts up to 100K tokens (chunks here stay under).
     public static let haikuID = "claude-haiku-5-5"
     public static let haikuPrice = ModelPrice(input: 0.10, output: 0.50)
+    /// The larger models: about 17 and 36 times Haiku's cost for a day (docs/models.md).
+    public static let sonnetID = "claude-sonnet-5-5"
+    public static let sonnetPrice = ModelPrice(input: 2.00, output: 10.00)
+    public static let opusID = "claude-opus-5-5"
+    public static let opusPrice = ModelPrice(input: 4.00, output: 20.00)
+
+    /// The price of a model this app can call, or nil for one it doesn't know.
+    public static func price(of model: String) -> ModelPrice? {
+        [haikuID: haikuPrice, sonnetID: sonnetPrice, opusID: opusPrice][model]
+    }
 
     public var model: String
     public var apiKey: String
@@ -57,6 +67,8 @@ public struct AnthropicModel: ResearchModel {
     public init(model: String = AnthropicModel.haikuID, apiKey: String, effort: String? = nil,
                 poster: any HTTPPoster = URLSessionPoster(), onUsage: (@Sendable (ModelUsage) -> Void)? = nil) {
         self.model = model; self.apiKey = apiKey; self.effort = effort; self.poster = poster; self.onUsage = onUsage
+        // Sonnet and Opus can decline a request and have a server-side fallback; Haiku has none.
+        serverFallback = model != Self.haikuID
     }
 
     public var id: String { "anthropic:" + model + (effort.map { "@" + $0 } ?? "") }
