@@ -41,7 +41,8 @@ struct HeaderFrame: Layout {
     var maxHeight: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 600
+        // No width offered, or an unbounded one (a sideways scroll view): a sensible size.
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 600
         return CGSize(width: width, height: min(maxHeight, width * 2 / 3))
     }
 

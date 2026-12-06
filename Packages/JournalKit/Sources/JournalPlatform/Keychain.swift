@@ -192,6 +192,8 @@ public enum ModelChoice: String, Codable, CaseIterable, Sendable, Identifiable {
 /// come from the API's own replies.
 public enum ModelSpend {
     private static let key = "modelSpend"
+    /// Replies can land together (two steps on two models); without this, one's spend was lost.
+    private static let lock = NSLock()
 
     public struct Month: Codable, Sendable, Equatable {
         public var usage = ModelUsage()
@@ -205,6 +207,8 @@ public enum ModelSpend {
 
     public static func record(_ usage: ModelUsage, model: String, at date: Date = .now) {
         guard let price = AnthropicModel.price(of: model) else { return }
+        lock.lock()
+        defer { lock.unlock() }
         var months = stored()
         var month = months[monthKey(date)] ?? Month()
         month.usage = month.usage + usage
