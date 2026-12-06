@@ -137,4 +137,43 @@ The same eight days, on the code with the fixes above.
 - Opus got every activity right and every quote, and writes the best summaries, at 36
   times Haiku's cost.
 - After this run, the day's named stops were made subjects as well (a day fishing the
-  Mataura had read an art gallery, not the river). Local models are still to be tested.
+  Mataura had read an art gallery, not the river).
+
+## Local models on the R9700 (2026-12-05)
+
+The same eight days, on six models that ai-swap serves on the Linux box's Radeon AI PRO R9700
+(32 GB), one model at a time, on the code with all the fixes above (named stops as subjects
+included).
+
+| | qwen3.8-27b | thinkingcap-qwen3.8-27b | flint | inkling-2-mini | gemma-4-26b-a4b | nemotron-3.5-lightning-30b-a3b |
+|---|---|---|---|---|---|---|
+| Activity right | 5 of 8 | 4 of 8 | 4 of 8 | 3 of 8 | 4 of 8 | 1 of 8 |
+| Facts passing the quote check | 146 of 149 | 164 of 175 | 168 of 192 | 159 of 193 | 70 of 71 | 156 of 213 |
+| Didn't fit field | 19 | 25 | 0 | 14 | 1 | 6 |
+| Summaries the model wrote | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 2 of 8 | 8 of 8 |
+| Research time per day | 18 min | 9 min | 12 min | 2.5 min | 12 min | 5.5 min |
+| Writing time per day | 46 s | 16 s | 47 s | 9 s | 8 min | 59 s |
+
+- **qwen3.8-27b** is the best of them, about level with Haiku: the same five activities
+  right and 98% of quotes real. It is the slowest, at 18 minutes of research a day. That's
+  fine for an overnight backfill but slow on the day itself.
+- **thinkingcap-qwen3.8-27b** is twice as fast, with 94% of quotes real, but it fills more
+  fields with values of the wrong kind (dropped, not kept). It wrote "the recorded grade
+  for the outing was I" on the Rogue, a Class III to IV run.
+- **flint** finds the most facts that pass, but it reads around the subject (on the
+  Deschutes day, half of what it kept was about White River Falls). Its summaries are plain.
+- **inkling-2-mini** is five times faster than the rest and writes the fullest summaries,
+  but one fact in six fails the quote check. On the Rogue day it wrote about Grave Creek
+  as if that was where the day was spent.
+- **gemma-4-26b-a4b** proposes few facts, nearly all real. Its summary step failed on six
+  of eight days, so the app's template was used instead. Not usable for writing.
+- **nemotron-3.5-lightning-30b-a3b** chose "travel" for every day. Its summaries pad with
+  visitor-centre hours and gauge names. Not usable for the activity.
+- All six miss the same days the Claude models miss: fishing and rafting days whose only
+  evidence is a long stop by a river. Most call the Deschutes and Mataura days "travel",
+  and most call the Rogue "fishing".
+- The named stops as subjects worked: every model read the Mataura River, not a gallery.
+  Every model also read "Horse Range (Oregon)" for the Rogue day. That page is off-topic,
+  so the app's page choice, not the model, needs to drop it.
+- Setup: `--model NAME@http://mini-ubuntu.local:8080`, context 32,768, one model loaded
+  at a time; flint took 12.8 minutes for one day, the full six about 9.5 hours.
