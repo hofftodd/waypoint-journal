@@ -85,9 +85,8 @@ struct ReadingTitleBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if case .trip(let trip) = scope,
-               let image = trip.featuredPhoto.flatMap({ ($0.displayImage ?? $0.thumbnail).flatMap(PlatformImage.init(data:)) }) {
-                Image(platformImage: image).resizable().scaledToFill()
-                    .frame(maxWidth: .infinity).frame(maxHeight: 420).clipped()
+               let image = FocusedImage(trip.featuredPhoto, large: true) {
+                HeaderFrame(maxHeight: 420) { image }
             }
             Text(scope.title)
                 .font(.largeTitle.weight(.semibold))
@@ -122,9 +121,8 @@ struct ReadingTripBody: View {
                     Divider()
                 case .trip(let sub):
                     VStack(alignment: .leading, spacing: 8) {
-                        if let image = sub.featuredPhoto.flatMap({ ($0.displayImage ?? $0.thumbnail).flatMap(PlatformImage.init(data:)) }) {
-                            Image(platformImage: image).resizable().scaledToFill()
-                                .frame(maxWidth: .infinity).frame(maxHeight: 300).clipped()
+                        if let image = FocusedImage(sub.featuredPhoto, large: true) {
+                            HeaderFrame(maxHeight: 300) { image }
                         }
                         Label(sub.name, systemImage: sub.activity?.symbol ?? "suitcase")
                             .font(depth == 0 ? .title.weight(.semibold) : .title2.weight(.semibold))
@@ -148,10 +146,8 @@ struct ReadingDayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let image = day.featuredPhoto.flatMap({ ($0.displayImage ?? $0.thumbnail).flatMap(PlatformImage.init(data:)) }) {
-                Image(platformImage: image)
-                    .resizable().scaledToFill()
-                    .frame(maxHeight: 360).clipped()
+            if let image = FocusedImage(day.featuredPhoto, large: true) {
+                HeaderFrame(maxHeight: 360) { image }
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide).year()).uppercased())
@@ -205,9 +201,8 @@ struct ReadingDayView: View {
 
     private func captioned(_ photo: JournalPhoto, height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let image = (height > 200 ? photo.displayImage ?? photo.thumbnail : photo.thumbnail).flatMap(PlatformImage.init(data:)) {
-                Image(platformImage: image).resizable().scaledToFill()
-                    .frame(maxWidth: .infinity).frame(height: height).clipped()
+            if let image = FocusedImage(photo, large: height > 200) {
+                image.frame(maxWidth: .infinity).frame(height: height)
             }
             if !photo.caption.isEmpty {
                 Text(photo.caption).font(.caption).foregroundStyle(.secondary)

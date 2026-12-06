@@ -274,9 +274,8 @@ private struct SidebarRowView: View {
 private struct RowThumb: View {
     let photo: JournalPhoto?
     var body: some View {
-        if let image = photo?.thumbnail.flatMap(PlatformImage.init(data:)) {
-            Image(platformImage: image).resizable().scaledToFill()
-                .frame(width: 36, height: 36).clipShape(.rect(cornerRadius: 6))
+        if let image = FocusedImage(photo) {
+            image.frame(width: 36, height: 36).clipShape(.rect(cornerRadius: 6))
         }
     }
 }

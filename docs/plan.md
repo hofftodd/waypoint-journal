@@ -272,6 +272,12 @@ featured photo needs `displayImage` (2000 px JPEG via ImageIO, `JournalPlatform/
 so print stays sharp; the 600 px `thumbnail` is for lists. A photo featured by a trip but
 not in any day has `day == nil`.
 
+Photos are cropped to fill their frames around a focus, not their middle, which cut
+people's heads off: the middle of the faces, or else of what stands out (`CropFocus`;
+found on the device with Vision, `PhotoFocus`). The focus is found the first time a photo
+is shown and kept per device (`PhotoFocusCache`, in `UserDefaults`), not synced, so it
+needs no CloudKit schema change. Headers are never narrower in shape than 3:2 (`HeaderFrame`).
+
 ## Day photos
 
 - The user can add any photos to any day from the library (`PhotosPicker`, multiple),

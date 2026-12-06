@@ -107,9 +107,8 @@ struct PhotoTile: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            if let image = photo.thumbnail.flatMap(PlatformImage.init(data:)) {
-                Image(platformImage: image).resizable().scaledToFill()
-                    .frame(width: 120, height: 120).clipShape(.rect(cornerRadius: 8))
+            if let image = FocusedImage(photo) {
+                image.frame(width: 120, height: 120).clipShape(.rect(cornerRadius: 8))
             } else {
                 RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 120, height: 120)
             }
@@ -178,9 +177,9 @@ struct FeaturedHeader: View {
     let photo: JournalPhoto?
 
     var body: some View {
-        if let photo, let image = (photo.displayImage ?? photo.thumbnail).flatMap(PlatformImage.init(data:)) {
-            Image(platformImage: image).resizable().scaledToFill()
-                .frame(maxWidth: .infinity).frame(height: 220).clipped()
+        if let image = FocusedImage(photo, large: true) {
+            // 220 points was a strip too thin for a group: it held two faces of four.
+            HeaderFrame(maxHeight: 300) { image }
                 .listRowInsets(EdgeInsets())
         }
     }
