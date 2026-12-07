@@ -181,3 +181,30 @@ included).
   day no longer reads it.
 - Setup: `--model NAME@http://mini-ubuntu.local:8080`, context 32,768, one model loaded
   at a time; flint took 12.8 minutes for one day, the full six about 9.5 hours.
+
+## The Mac Studio's qwen3.8-flash-next (2026-12-07)
+
+The same eight days on the largest model the Mac Studio keeps loaded (M5 Ultra, 120 GB
+model), on the code with the mountain-page fix. 48 minutes for all eight.
+
+| | qwen3.8-flash-next (Studio) | qwen3.8-27b (R9700) | Claude Haiku 5.5 |
+|---|---|---|---|
+| Activity right | 5 of 8 | 5 of 8 | 5 of 8 |
+| Facts passing the quote check | 196 of 198 | 146 of 149 | 104 of 111 |
+| Didn't fit field | 3 | 19 | |
+| Research time per day | 5.6 min | 18 min | 77 s |
+| Writing time per day | 18 s | 46 s | |
+| Cost per day | free | free | $0.005 |
+
+- The best local model so far: as many activities right as Haiku, nearly twice the facts
+  with 99% of quotes real, three times faster than the R9700's best, and it rarely aims a
+  fact at a field of the wrong kind.
+- It misses the same three days as every model but Opus: the Deschutes and Mataura fishing
+  days come back as "travel" and the Rogue rafting day as "fishing".
+- Its summaries are accurate but stiff: short sentences that repeat their opening ("We
+  rafted on a class 3 river. We rafted on a river whose lower run is 6 miles long").
+- Two faults that are the app's, seen in this run. On the Rogue day no page about the
+  Rogue River was read (only Grave Creek and the ranger station), so the summary has the
+  day on Grave Creek. And on the real day the summary listed a postcode and a street
+  address among "the day's places": stops named only by an address shouldn't reach the writer.
+- Setup: `--model qwen3.8-flash-next@http://studio.local:8080`, context 32,768.
