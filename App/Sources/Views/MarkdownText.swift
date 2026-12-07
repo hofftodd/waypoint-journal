@@ -24,6 +24,25 @@ struct MarkdownText: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// The same blocks one view each, for print, where each is kept whole on a page
+    /// (`ReadingPDF`). A heading stays with the block after it.
+    static func printBlocks(_ source: String) -> [AnyView] {
+        let text = MarkdownText(source)
+        var views: [AnyView] = []
+        var heading: MarkdownBlock?
+        for block in Markdown.blocks(source) {
+            if case .heading = block, heading == nil { heading = block; continue }
+            let above = heading
+            heading = nil
+            views.append(AnyView(VStack(alignment: .leading, spacing: 10) {
+                if let above { text.view(for: above) }
+                text.view(for: block)
+            }.font(.body).fontDesign(.serif).frame(maxWidth: .infinity, alignment: .leading)))
+        }
+        if let heading { views.append(AnyView(text.view(for: heading).fontDesign(.serif))) }
+        return views
+    }
+
     @ViewBuilder
     private func view(for block: MarkdownBlock) -> some View {
         switch block {

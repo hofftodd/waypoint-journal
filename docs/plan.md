@@ -516,7 +516,10 @@ A typeset, read-only rendering of the journal, for reading on screen and for pri
   print: `ImageRenderer` renders the same views page by page into a PDF (US Letter or A4
   from the locale, margins 0.75 in), shared through `ShareLink` / the print dialog
   (`UIPrintInteractionController` on iOS, `NSPrintOperation` on Mac). Page breaks between
-  days; photos never split across pages.
+  days. A day is laid out piece by piece (`ReadingDayView.printBlocks`: the heading, each
+  paragraph, each starred photo, each row of two photos, the facts), and a piece that
+  doesn't fit what's left of a page starts the next one, so photos, captions and lines of
+  writing are never cut. Only a piece taller than a page is.
 - System fonts with `.fontDesign(.serif)` for body text, light mode forced for print.
 
 ## Naming

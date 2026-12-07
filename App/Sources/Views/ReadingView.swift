@@ -146,6 +146,38 @@ struct ReadingDayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            heading
+            entry
+            photoGrid
+            factsBlock
+        }
+    }
+
+    /// The day in pieces for print, each kept whole on a page (`ReadingPDF`), with the gap
+    /// above each. On one long sheet cut every 9 inches, photos were cut in half, captions
+    /// split from their photos and lines of writing cut through.
+    var printBlocks: [(view: AnyView, gap: CGFloat)] {
+        var blocks: [(AnyView, CGFloat)] = [(AnyView(VStack(alignment: .leading, spacing: 16) { heading }), 16)]
+        if !day.entryPlainText.isEmpty {
+            for (index, paragraph) in MarkdownText.printBlocks(day.entryMarkdown).enumerated() { blocks.append((paragraph, index == 0 ? 16 : 10)) }
+        } else if !day.summary.isEmpty {
+            blocks.append((AnyView(entry), 16))
+        }
+        let photos = shownPhotos
+        for photo in photos.filter(\.isImportant) { blocks.append((AnyView(captioned(photo, height: 320)), 16)) }
+        let rest = photos.filter { !$0.isImportant }
+        for start in stride(from: 0, to: rest.count, by: 2) {
+            blocks.append((AnyView(HStack(alignment: .top, spacing: 8) {
+                captioned(rest[start], height: 180)
+                if start + 1 < rest.count { captioned(rest[start + 1], height: 180) } else { Color.clear.frame(maxWidth: .infinity) }
+            }), start == 0 ? 16 : 8))
+        }
+        if !factRows.isEmpty { blocks.append((AnyView(VStack(alignment: .leading, spacing: 16) { factsBlock }), 16)) }
+        return blocks
+    }
+
+    @ViewBuilder
+    private var heading: some View {
             if let image = FocusedImage(day.featuredPhoto, large: true) {
                 HeaderFrame(maxHeight: 360) { image }
             }
@@ -172,6 +204,10 @@ struct ReadingDayView: View {
                     }
                 }
             }
+    }
+
+    @ViewBuilder
+    private var entry: some View {
             if !day.entryPlainText.isEmpty {
                 MarkdownText(day.entryMarkdown)
                     .font(.body)
@@ -179,15 +215,17 @@ struct ReadingDayView: View {
                 Text(day.summary)
                     .font(.body).fontDesign(.serif).italic().lineSpacing(6)
             }
-            photoGrid
-            factsBlock
-        }
+    }
+
+    /// The featured photo isn't repeated below.
+    private var shownPhotos: [JournalPhoto] {
+        day.sortedPhotos.filter { $0.accepted && $0.id != day.featuredPhoto?.id }
     }
 
     /// Starred photos full width, the rest two across; the featured photo isn't repeated.
     @ViewBuilder
     private var photoGrid: some View {
-        let photos = day.sortedPhotos.filter { $0.accepted && $0.id != day.featuredPhoto?.id }
+        let photos = shownPhotos
         ForEach(photos.filter(\.isImportant)) { photo in
             captioned(photo, height: 320)
         }
