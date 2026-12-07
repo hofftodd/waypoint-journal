@@ -156,7 +156,7 @@ struct ReadingDayView: View {
     /// The day in pieces for print, each kept whole on a page (`ReadingPDF`), with the gap
     /// above each. On one long sheet cut every 9 inches, photos were cut in half, captions
     /// split from their photos and lines of writing cut through.
-    var printBlocks: [(view: AnyView, gap: CGFloat)] {
+    func printBlocks(width: CGFloat) -> [(view: AnyView, gap: CGFloat)] {
         var blocks: [(AnyView, CGFloat)] = [(AnyView(VStack(alignment: .leading, spacing: 16) { heading }), 16)]
         if !day.entryPlainText.isEmpty {
             for (index, paragraph) in MarkdownText.printBlocks(day.entryMarkdown).enumerated() { blocks.append((paragraph, index == 0 ? 16 : 10)) }
@@ -164,13 +164,15 @@ struct ReadingDayView: View {
             blocks.append((AnyView(entry), 16))
         }
         let photos = shownPhotos
-        for photo in photos.filter(\.isImportant) { blocks.append((AnyView(captioned(photo, height: 320)), 16)) }
-        let rest = photos.filter { !$0.isImportant }
-        for start in stride(from: 0, to: rest.count, by: 2) {
+        for photo in photos.filter(\.isImportant) {
+            if let whole = WholePhoto(photo, large: true, maxHeight: Self.starredMaxHeight) { blocks.append((AnyView(whole), 16)) }
+        }
+        // The same rows as on screen, a row to a block; print gets the sharper rendition.
+        let rest = photos.filter { !$0.isImportant }.compactMap { WholePhoto($0, large: true) }
+        for (index, row) in PhotoRows.rows(aspects: rest.map { Double($0.aspect) }, width: width).enumerated() {
             blocks.append((AnyView(HStack(alignment: .top, spacing: 8) {
-                captioned(rest[start], height: 180)
-                if start + 1 < rest.count { captioned(rest[start + 1], height: 180) } else { Color.clear.frame(maxWidth: .infinity) }
-            }), start == 0 ? 16 : 8))
+                ForEach(row, id: \.index) { item in rest[item.index].frame(width: item.width) }
+            }.frame(maxWidth: .infinity, alignment: .leading)), index == 0 ? 16 : 8))
         }
         if !factRows.isEmpty { blocks.append((AnyView(VStack(alignment: .leading, spacing: 16) { factsBlock }), 16)) }
         return blocks
@@ -222,30 +224,19 @@ struct ReadingDayView: View {
         day.sortedPhotos.filter { $0.accepted && $0.id != day.featuredPhoto?.id }
     }
 
-    /// Starred photos full width, the rest two across; the featured photo isn't repeated.
+    /// A starred photo is as wide as the page unless that would make it taller than this.
+    private static let starredMaxHeight: CGFloat = 520
+
+    /// Starred photos on their own, the rest in rows, all at their own shapes with nothing
+    /// cropped (`PhotoRows`); the featured photo isn't repeated.
     @ViewBuilder
     private var photoGrid: some View {
         let photos = shownPhotos
         ForEach(photos.filter(\.isImportant)) { photo in
-            captioned(photo, height: 320)
+            WholePhoto(photo, large: true, maxHeight: Self.starredMaxHeight)
         }
-        let rest = photos.filter { !$0.isImportant }
-        if !rest.isEmpty {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                ForEach(rest) { captioned($0, height: 180) }
-            }
-        }
-    }
-
-    private func captioned(_ photo: JournalPhoto, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let image = FocusedImage(photo, large: height > 200) {
-                image.frame(maxWidth: .infinity).frame(height: height)
-            }
-            if !photo.caption.isEmpty {
-                Text(photo.caption).font(.caption).foregroundStyle(.secondary)
-            }
-        }
+        let rest = photos.filter { !$0.isImportant }.compactMap { WholePhoto($0, large: false) }
+        if !rest.isEmpty { PhotoRowsView(photos: rest) }
     }
 
     /// Only fields with values, as a two-column list; pins and catches as short lines.

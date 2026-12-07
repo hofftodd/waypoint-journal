@@ -3,7 +3,7 @@ import JournalStore
 
 /// Renders a reading scope to a paginated PDF: one or more pages per day, page breaks
 /// between days, light appearance, US Letter or A4 by locale, 0.75 in margins. A day is
-/// laid out piece by piece (`ReadingDayView.printBlocks`): a piece that doesn't fit what's
+/// laid out piece by piece (`ReadingDayView.printBlocks(width:)`): a piece that doesn't fit what's
 /// left of the page starts the next one, so photos and their captions stay whole.
 @MainActor
 enum ReadingPDF {
@@ -62,7 +62,7 @@ enum ReadingPDF {
             }
         }
         func draw(_ day: JournalDay) {
-            for (index, block) in ReadingDayView(day: day).printBlocks.enumerated() {
+            for (index, block) in ReadingDayView(day: day).printBlocks(width: contentWidth).enumerated() {
                 draw(block.view, gap: block.gap, startsPage: index == 0)
             }
         }

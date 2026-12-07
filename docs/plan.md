@@ -283,8 +283,13 @@ needs no CloudKit schema change. Headers are never narrower in shape than 3:2 (`
 - The user can add any photos to any day from the library (`PhotosPicker`, multiple),
   whatever date they were taken; added photos are `accepted`. Suggestions from the photo
   suggester appear separately until accepted or dismissed.
-- Any day photo can be starred `isImportant`: shown full width in reading mode and print
-  (others in a two-column grid), listed first when choosing a featured photo.
+- Any day photo can be starred `isImportant`: shown on its own in reading mode and print,
+  listed first when choosing a featured photo.
+- In reading mode and print, day photos are shown whole at their own shapes, not cropped
+  into fixed frames (two across at 180 points lost most of a portrait). The rest go in
+  rows that fill the width, each row one height near a target (`PhotoRows`, laid out by
+  `PhotoRowsView`); a starred photo is as wide as the page, or narrower when that would
+  make it taller than 520 points. Only headers and small thumbnails are cropped (`CropFocus`).
 - Captions are edited inline. Order is by `order`, then `takenAt`.
 
 ## Storage (`JournalStore`, SwiftData)
@@ -516,8 +521,8 @@ A typeset, read-only rendering of the journal, for reading on screen and for pri
   print: `ImageRenderer` renders the same views page by page into a PDF (US Letter or A4
   from the locale, margins 0.75 in), shared through `ShareLink` / the print dialog
   (`UIPrintInteractionController` on iOS, `NSPrintOperation` on Mac). Page breaks between
-  days. A day is laid out piece by piece (`ReadingDayView.printBlocks`: the heading, each
-  paragraph, each starred photo, each row of two photos, the facts), and a piece that
+  days. A day is laid out piece by piece (`ReadingDayView.printBlocks(width:)`: the heading, each
+  paragraph, each starred photo, each row of photos, the facts), and a piece that
   doesn't fit what's left of a page starts the next one, so photos, captions and lines of
   writing are never cut. Only a piece taller than a page is.
 - System fonts with `.fontDesign(.serif)` for body text, light mode forced for print.
