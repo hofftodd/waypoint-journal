@@ -44,20 +44,40 @@ public struct DiscoveryRunner {
         /// Verified facts that named a field but didn't fit it (a sentence for a number).
         public var misfits = 0
         public var camps = 0
+        /// The map service couldn't be reached, so the day's river, peak or hut wasn't known.
+        public var mapUnavailable = false
         public init() {}
     }
 
+    /// The map of what's around the day couldn't be had; research is worth trying later.
+    public struct MapUnavailable: Error, CustomStringConvertible {
+        public var description: String { "the map service (Overpass) is busy or unreachable" }
+    }
+
     @discardableResult
-    public func run(for day: JournalDay, at coordinate: Coordinate) async throws -> Report {
+    /// - Parameter requireMap: fail (to be tried again later) when the map service can't
+    ///   be reached, not research without it. Without the map the day's subject is unknown:
+    ///   a day rafting the Rogue read only about the creek at the put-in.
+    public func run(for day: JournalDay, at coordinate: Coordinate, requireMap: Bool = false) async throws -> Report {
         var report = Report()
         // 2. Gather
-        let features = (try? await overpass.features(near: coordinate, within: 5000)) ?? []
+        let features: [NearbyFeature]
+        do {
+            features = try await overpass.features(near: coordinate, within: 5000)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            Self.log.info("research: no map features (\(String(describing: error), privacy: .public))")
+            if requireMap { throw MapUnavailable() }
+            features = []
+            report.mapUnavailable = true
+        }
         let specs = ActivityCatalog.fields(for: day.activity)
         let unfilled = Dictionary(uniqueKeysWithValues: specs
             .filter { $0.researchFills && day.fields[$0.id] == nil }
             .map { ($0.id, $0.label) })
         let context = DiscoveryContext(activity: day.activity, date: day.date, coordinate: coordinate,
-                                       placeNames: day.sortedVisits.compactMap(\.name),
+                                       placeNames: PlaceNames.places(day.sortedVisits.compactMap(\.name)),
                                        features: features, unfilledFields: unfilled,
                                        lookingForCamps: Self.wantsCamps(day))
 

@@ -207,4 +207,8 @@ model), on the code with the mountain-page fix. 48 minutes for all eight.
   Rogue River was read (only Grave Creek and the ranger station), so the summary has the
   day on Grave Creek. And on the real day the summary listed a postcode and a street
   address among "the day's places": stops named only by an address shouldn't reach the writer.
+  Both fixed the same day. The map service (Overpass) had been at capacity and its error
+  was taken as "nothing nearby": it's now tried again, and research waits for it on its
+  first tries (`DiscoveryRunner.MapUnavailable`). Address-only stops are left out of what
+  the models get (`PlaceNames`). A re-run read the Rogue River's pages and named no address.
 - Setup: `--model qwen3.8-flash-next@http://studio.local:8080`, context 32,768.

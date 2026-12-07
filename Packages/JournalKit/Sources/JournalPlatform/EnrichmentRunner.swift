@@ -227,7 +227,8 @@ public final class EnrichmentRunner {
             let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
             if pending.contains(where: { [.weather, .water, .snow, .placeName, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
-            try await DiscoveryRunner(chain: settings.modelChain(for: .research)).run(for: day, at: task.coordinate)
+            // The first few tries wait for the map; after that, research without it beats none.
+            try await DiscoveryRunner(chain: settings.modelChain(for: .research)).run(for: day, at: task.coordinate, requireMap: task.attempts < 4)
         }
     }
 
@@ -333,7 +334,7 @@ public extension DayFacts {
         let night = day.overnight.flatMap { $0.confidence >= .described && !$0.waypoint.name.isEmpty
             ? "Stayed at \($0.waypoint.name)" : nil }
         self.init(date: day.date, activity: day.activity, tripPath: day.trip?.path.map(\.name) ?? [],
-                  places: day.sortedVisits.compactMap(\.name), weather: weather, fieldLines: lines, night: night,
+                  places: PlaceNames.places(day.sortedVisits.compactMap(\.name)), weather: weather, fieldLines: lines, night: night,
                   facts: day.discoveredFacts.filter { $0.status == .accepted }.map { "\($0.label): \($0.value)" })
     }
 }

@@ -9,10 +9,32 @@ import FoundationNetworking
 public struct OverpassProvider: FeatureProvider {
     public var http: any HTTPClient
     public var endpoint: URL
+    /// Seconds to wait before each further try when the server turns a request away. It's
+    /// a shared public server and is often at capacity for a few seconds (502, 504, 429).
+    public var retryDelays: [Double]
 
-    public init(http: any HTTPClient, endpoint: URL = URL(string: "https://overpass-api.de/api/interpreter")!) {
+    public init(http: any HTTPClient, endpoint: URL = URL(string: "https://overpass-api.de/api/interpreter")!,
+                retryDelays: [Double] = [3, 8]) {
         self.http = http
         self.endpoint = endpoint
+        self.retryDelays = retryDelays
+    }
+
+    /// The reply, trying again when the server is busy or the connection fails.
+    private func fetch(_ url: URL) async throws -> Data {
+        var delays = retryDelays[...]
+        while true {
+            do {
+                return try await http.data(from: url)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // A bad query (400) won't get better; a busy server or a dropped connection may.
+                if case HTTPError.status(let code, _) = error, code != 429, code < 500 { throw error }
+                guard let delay = delays.popFirst() else { throw error }
+                try await Task.sleep(for: .seconds(delay))
+            }
+        }
     }
 
     /// Named features within the distance it makes sense to mention them from: a river you
@@ -34,13 +56,16 @@ public struct OverpassProvider: FeatureProvider {
     /// Named features within `metres`, nearest first. Unnamed ones and ones without a
     /// coordinate are skipped: neither tells the journal anything.
     public func features(near c: Coordinate, within metres: Double) async throws -> [NearbyFeature] {
-        let data = try await http.data(from: requestURL(Self.query(around: c)))
+        let data = try await fetch(requestURL(Self.query(around: c)))
         let reply = try JSONDecoder().decode(OverpassReply.self, from: data)
 
         return reply.elements.compactMap { element -> NearbyFeature? in
             guard let name = element.tags?.name, !name.isEmpty,
                   let point = element.coordinate, let kind = element.kind else { return nil }
-            let distance = c.distance(to: point)
+            var distance = c.distance(to: point)
+            // A river's point is the middle of a long line, which can be 20 km off; the
+            // query only returns water within 300 m, so that's how far it is at most.
+            if kind.hasPrefix("waterway=") { distance = min(distance, 300) }
             guard distance <= metres else { return nil }
             return NearbyFeature(name: name, kind: kind, coordinate: point,
                                  distanceMetres: distance, wikipedia: element.tags?.wikipedia)
@@ -71,7 +96,7 @@ public struct OverpassProvider: FeatureProvider {
     /// The mapped trails near `track` (at least two points), for `TrailMatcher`.
     public func trails(along track: [Coordinate]) async throws -> [MappedTrail] {
         guard track.count >= 2 else { return [] }
-        let data = try await http.data(from: requestURL(Self.trailQuery(along: track)))
+        let data = try await fetch(requestURL(Self.trailQuery(along: track)))
         return try Self.trails(from: data)
     }
 

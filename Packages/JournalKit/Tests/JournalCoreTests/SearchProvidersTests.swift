@@ -125,7 +125,8 @@ struct SearchProvidersTests {
 
         #expect(found[1].name == "Twelve Mile Creek")
         #expect(found[1].kind == "waterway=stream")
-        #expect(abs(try #require(found[1].distanceMetres) - 347) < 5)
+        // Its middle is 347 m off, but the query only returns water within 300 m.
+        #expect(try #require(found[1].distanceMetres) == 300)
 
         // Nodes carry lat/lon; the two bridge ways share one name.
         #expect(found.contains { $0.name == "Wedge Peak" && $0.kind == "natural=peak" })
@@ -143,6 +144,40 @@ struct SearchProvidersTests {
         #expect(found.map(\.name) == ["Twelve Mile Delta Campsite", "Twelve Mile Creek",
                                       "Mt Crichton Loop Track"])
         #expect(found.allSatisfy { ($0.distanceMetres ?? 0) <= 2_000 })
+    }
+
+    // The Rogue at Grave Creek: the river's own point is the middle of a line 20 km long.
+    @Test func overpassKeepsARiverWhoseMiddleIsFarAway() async throws {
+        let provider = OverpassProvider(http: InlineHTTPClient(body: """
+        {"elements":[
+          {"type":"relation","id":1,"center":{"lat":42.50,"lon":-123.38},"tags":{"name":"Rogue River","waterway":"river","wikipedia":"en:Rogue River (Oregon)"}},
+          {"type":"node","id":2,"lat":42.30,"lon":-123.38,"tags":{"name":"Faraway","place":"village"}}
+        ]}
+        """))
+        let found = try await provider.features(near: Coordinate(latitude: 42.6486, longitude: -123.5853), within: 5_000)
+        #expect(found.map(\.name) == ["Rogue River"])
+        #expect(found[0].distanceMetres == 300)
+        #expect(found[0].wikipedia == "en:Rogue River (Oregon)")
+    }
+
+    // The public server is often at capacity for a few seconds; that isn't "nothing nearby".
+    @Test func overpassTriesAgainWhenTheServerIsBusy() async throws {
+        let body = #"{"elements":[{"type":"node","id":1,"lat":42.6486,"lon":-123.5853,"tags":{"name":"Grave Creek","waterway":"stream"}}]}"#
+        let here = Coordinate(latitude: 42.6486, longitude: -123.5853)
+        let busyTwice = FlakyHTTPClient(failures: [502, 504], body: body)
+        let found = try await OverpassProvider(http: busyTwice, retryDelays: [0, 0]).features(near: here, within: 5_000)
+        #expect(found.map(\.name) == ["Grave Creek"])
+        #expect(busyTwice.calls == 3)
+
+        // Still busy after the tries it has: an error, not an empty list.
+        let down = FlakyHTTPClient(failures: [502, 502, 502], body: body)
+        await #expect(throws: HTTPError.self) { try await OverpassProvider(http: down, retryDelays: [0, 0]).features(near: here, within: 5_000) }
+        #expect(down.calls == 3)
+
+        // A bad request won't get better.
+        let bad = FlakyHTTPClient(failures: [400], body: body)
+        await #expect(throws: HTTPError.self) { try await OverpassProvider(http: bad, retryDelays: [0, 0]).features(near: here, within: 5_000) }
+        #expect(bad.calls == 1)
     }
 
     @Test func overpassSkipsUnnamedFeaturesAndFeaturesWithoutAPlace() async throws {
@@ -248,4 +283,19 @@ struct SearchProvidersTests {
 private struct InlineHTTPClient: HTTPClient {
     let body: String
     func data(from url: URL) async throws -> Data { Data(body.utf8) }
+}
+
+/// Fails with the given HTTP statuses, one per call, then serves `body`.
+final class FlakyHTTPClient: HTTPClient, @unchecked Sendable {
+    private let lock = NSLock()
+    private var failures: [Int]
+    private let body: String
+    private var _calls = 0
+    init(failures: [Int], body: String) { self.failures = failures; self.body = body }
+    var calls: Int { lock.withLock { _calls } }
+    func data(from url: URL) async throws -> Data {
+        let failure: Int? = lock.withLock { _calls += 1; return failures.isEmpty ? nil : failures.removeFirst() }
+        if let failure { throw HTTPError.status(failure, url) }
+        return Data(body.utf8)
+    }
 }

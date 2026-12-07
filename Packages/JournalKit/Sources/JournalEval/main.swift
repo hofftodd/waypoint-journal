@@ -330,7 +330,7 @@ for candidate in candidates {
             var report = DiscoveryRunner.Report()
             var failure: String?
             let took = await seconds {
-                do { report = try await DiscoveryRunner(http: http, chain: chain).run(for: day, at: c.coordinate) } catch { failure = "\(error)" }
+                do { report = try await DiscoveryRunner(http: http, chain: chain).run(for: day, at: c.coordinate, requireMap: true) } catch { failure = "\(error)" }
             }
             let specs = ActivityCatalog.fields(for: day.activity)
             result.research = .init(

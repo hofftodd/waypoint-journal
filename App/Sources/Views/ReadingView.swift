@@ -189,8 +189,8 @@ struct ReadingDayView: View {
                     .foregroundStyle(.secondary)
                 Text(day.title.isEmpty ? day.activity.title : day.title)
                     .font(.title.weight(.semibold)).fontDesign(.serif)
-                if !day.sortedVisits.isEmpty {
-                    Text(day.sortedVisits.compactMap(\.name).joined(separator: " · "))
+                if !PlaceNames.places(day.sortedVisits.compactMap(\.name)).isEmpty {
+                    Text(PlaceNames.places(day.sortedVisits.compactMap(\.name)).joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 if !day.weatherKinds.isEmpty {
