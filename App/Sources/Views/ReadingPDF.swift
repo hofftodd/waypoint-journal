@@ -47,6 +47,7 @@ enum ReadingPDF {
                 var offset: CGFloat = 0
                 while true {
                     let height = min(size.height - offset, contentHeight - top)
+                    guard height > 0 else { break }     // never loop on a page with no room
                     context.saveGState()
                     context.translateBy(x: margin, y: page.height - margin - contentHeight)
                     context.clip(to: CGRect(x: 0, y: contentHeight - top - height, width: contentWidth, height: height))

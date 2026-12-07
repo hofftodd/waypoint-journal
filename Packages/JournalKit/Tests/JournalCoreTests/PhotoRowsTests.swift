@@ -48,6 +48,7 @@ struct PhotoRowsTests {
         let rows = PhotoRows.rows(aspects: [0, .nan, 40, 0.01], width: 360)
         #expect(rows.flatMap { $0 }.count == 4)
         for item in rows.joined() { #expect(item.width > 0 && item.height > 0 && item.width <= 360 + 1e-6) }
+        for item in PhotoRows.rows(aspects: [1, 1, 1], width: 10, spacing: 8).joined() { #expect(item.width > 0 && item.height > 0) }
         // A panorama gets a row to itself.
         let pano = PhotoRows.rows(aspects: [3.5, landscape, landscape], width: 360)
         #expect(pano[0].count == 1)

@@ -23,7 +23,8 @@ public enum PhotoRows {
         // A sliver or a banner would wreck its row; an unreadable photo is taken as 3:2.
         let aspects = aspects.map { $0.isFinite && $0 > 0 ? min(4, max(0.4, $0)) : 1.5 }
         func height(_ row: [Int]) -> Double {
-            (width - spacing * Double(row.count - 1)) / row.reduce(0) { $0 + aspects[$1] }
+            // At least a point of photos, however narrow the width and many the gaps.
+            max(1, width - spacing * Double(row.count - 1)) / row.reduce(0) { $0 + aspects[$1] }
         }
         var rows: [[Item]] = []
         func close(_ row: [Int], last: Bool = false) {
