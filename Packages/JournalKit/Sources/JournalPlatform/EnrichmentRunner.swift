@@ -57,8 +57,12 @@ public final class EnrichmentRunner {
         }
         // The trail a hike or ride followed, once there's a track to match against the map.
         if [.hiking, .biking].contains(day.activity), (day.trackSummary?.simplifiedPath.count ?? 0) >= 2 { kinds.append(.trail) }
-        kinds.append(.summary)
-        if IntelligenceSettings.load().discovery != .off { kinds.append(.discovery) }
+        // The summary and research are written about the activity, so while the app is asking
+        // the user about it they wait for the answer instead of being written twice.
+        if !day.awaitsActivityAnswer() {
+            kinds.append(.summary)
+            if IntelligenceSettings.load().discovery != .off { kinds.append(.discovery) }
+        }
         for kind in kinds where !existing.contains(where: { $0.kind == kind }) && !day.ranOnCurrentBasis(kind.rawValue) {
             context.insert(EnrichmentTask(kind: kind, dayID: day.id, coordinate: coordinate, interval: day.interval))
         }
@@ -115,6 +119,11 @@ public final class EnrichmentRunner {
             guard !task.isDeleted, task.modelContext != nil else { continue }
             let dayID = task.dayID
             guard let day = try? context.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.id == dayID })).first else {
+                context.delete(task); continue
+            }
+            // Queued before the app decided to ask about the activity: drop it unrun. The
+            // answer (or the end of the wait) queues it again.
+            if [.summary, .discovery].contains(task.kind), day.awaitsActivityAnswer(now: now) {
                 context.delete(task); continue
             }
             do {

@@ -383,9 +383,21 @@ gives one of three verdicts:
   near Maupin." *Add It to the Journal* makes and drafts the entry; *Not a Trip* dismisses
   the date and makes the place routine.
 - **Confirming the activity**: when the app chose a day's activity (not the user, and not
-  the trip's), Needs you asks: "Did you go hiking? 8.1 km on Deschutes River Trail, from
-  Benham Falls to Dillon Falls." *Yes* makes it the user's choice; the app's next-best
-  guesses are one tap each. The 8 am notification carries the first open question.
+  the trip's) and isn't sure of it, Needs you asks: "Did you go hiking yesterday? Was it on
+  Deschutes River Trail? 8.1 km recorded." *Yes* makes it the user's choice; the app's
+  next-best guesses are one tap each, and *Hiking, Somewhere Else* opens the day to set the
+  place. The 8 am notification carries the first open question.
+  - *Sure enough not to ask* (`ActivityConfirmation.isSure`): the chosen activity has at
+    least 70% of the rule scores (a watch workout, a trailhead stop with a long walk, a
+    plain day out). An ordinary day at home is never asked about, unless the rules point
+    clearly elsewhere. A long walk on its own, or a model's pick the rules didn't favour, is
+    asked about.
+  - *The answer comes before research*: while a question is open, the day's summary and
+    research aren't queued (`JournalDay.awaitsActivityAnswer`), so they're written once,
+    about the right activity. Weather, water, snow and the trail still run. Answering
+    queues them; *Yes* changes nothing else, so nothing that already ran runs again. A
+    question nobody answers holds them for 3 days after the day ends, then they go ahead
+    with the app's choice.
 - **Missed days** (`DayGate.backfill`, at launch and when a trip's dates change): every
   date of the last 30 days not yet decided, and every past date inside a trip (up to 90
   days back), is put through the same verdict, and new entries are drafted. So a week on a
