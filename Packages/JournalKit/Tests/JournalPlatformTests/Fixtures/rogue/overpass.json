@@ -1,0 +1,6 @@
+{"elements":[
+  {"type":"node","id":101,"lat":42.6489,"lon":-123.5856,"tags":{"name":"Grave Creek","waterway":"stream"}},
+  {"type":"relation","id":102,"center":{"lat":42.5003,"lon":-123.3800},"tags":{"name":"Rogue River","waterway":"river","wikipedia":"en:Rogue River (Oregon)"}},
+  {"type":"way","id":103,"center":{"lat":42.6492,"lon":-123.5861},"tags":{"name":"Grave Creek Bridge","bridge":"yes"}},
+  {"type":"node","id":104,"lat":42.6631,"lon":-123.6012,"tags":{"name":"Horse Range","natural":"ridge"}}
+]}

@@ -10,7 +10,12 @@ import JournalPlatform
 // DiscoveryRunner and DayWriter, so what it measures is what the app would do.
 //
 //   swift run journal-eval --model apple.device --model qwen3.8-flash-next@http://studio.local:8080 \
-//       [--real-days 3] [--only research] [--case deschutes] --out report.md
+//       [--real-days 3] [--only research] [--case deschutes] [--check] --out report.md
+//
+// Every run ends with regression checks (EvalChecks): pages each day must read, names its
+// summary must use, quotes that must be on their pages, and no postcode or street address
+// anywhere. With --check a failed check exits with status 1. The same checks run without a
+// model or the network in the tests (JournalCoreTests/EvalChecksTests, JournalPlatformTests).
 
 // MARK: - Cases
 
@@ -29,6 +34,8 @@ struct Case: Codable {
     var speedMPS: Double?
     var skiRuns: Int?
     var kmFromHome: Double?
+    /// What the day's run must get right whatever the model (`--check`).
+    var expect = EvalChecks.Expectations()
 
     /// Noon local time on the date: the ISO parser alone gives midnight UTC, which is the
     /// evening before in American time zones (the first runs wrote "Friday" for a Saturday).
@@ -74,10 +81,14 @@ let builtIn: [Case] = [
          latitude: 44.0323, longitude: -121.5667,
          stops: [.init(name: "Tumalo Falls", category: "MKPOICategoryNationalPark", minutes: 35)],
          motionMinutes: ["walking": 190, "automotive": 60], trackKm: 11.5, climbMetres: 420, speedMPS: 1.2, kmFromHome: 22),
+    // The postcode stands for a stop with nothing better to be named by: it must reach no
+    // search and no summary (PlaceNames). The day once read only Grave Creek and the ranger
+    // station, and its summary had the day on Grave Creek.
     Case(id: "rogue", name: "Rafting the Rogue from Grave Creek", activity: .rafting, date: "2026-07-18",
          latitude: 42.6486, longitude: -123.5853,
-         stops: [.init(name: "Grave Creek Boat Ramp", category: nil, minutes: 50)],
-         motionMinutes: ["stationary": 400, "automotive": 90], trackKm: 19, climbMetres: 20, speedMPS: 1.6, kmFromHome: 300),
+         stops: [.init(name: "Grave Creek Boat Ramp", category: nil, minutes: 50), .init(name: "97532", category: nil, minutes: 10)],
+         motionMinutes: ["stationary": 400, "automotive": 90], trackKm: 19, climbMetres: 20, speedMPS: 1.6, kmFromHome: 300,
+         expect: .init(pages: [.init("Rogue River", count: 2), .init("Grave Creek")], summaryNames: ["Rogue River"])),
     Case(id: "routeburn", name: "Routeburn Track to Lake Mackenzie", activity: .hiking, date: "2026-12-23",
          latitude: -44.7672, longitude: 168.1733,
          stops: [.init(name: "Lake Mackenzie Hut", category: nil, minutes: 600)],
@@ -101,6 +112,7 @@ var caseFilter: Set<String> = []
 var realDays = 0
 var serverContext = 32_768
 var serverTimeout: TimeInterval = 600
+var failOnCheck = false
 var arguments = Array(CommandLine.arguments.dropFirst())
 while !arguments.isEmpty {
     let flag = arguments.removeFirst()
@@ -113,6 +125,7 @@ while !arguments.isEmpty {
     case "--real-days": realDays = Int(value()) ?? 0
     case "--context": serverContext = Int(value()) ?? serverContext
     case "--timeout": serverTimeout = TimeInterval(value()) ?? serverTimeout
+    case "--check": failOnCheck = true
     default:
         print("""
         usage: journal-eval --model <spec> [--model <spec> …] [--out report.md]
@@ -123,6 +136,7 @@ while !arguments.isEmpty {
           --case ID     \(builtIn.map(\.id).joined(separator: " | ")) (repeatable; default all)
           --context N   context window of the server models, in tokens (default 32768)
           --timeout S   seconds to wait for one server reply (default 600)
+          --check       exit with status 1 if any regression check fails (they're always in the report)
         """)
         exit(flag == "--help" ? 0 : 2)
     }
@@ -244,6 +258,9 @@ struct StepResult: Codable {
     /// Tokens the model reported for this day, all steps (metered models only).
     var usage: ModelUsage?
     var dollars: Double?
+    /// The places line the writer was given, and what the regression checks found.
+    var places: [String]?
+    var failures: [String]?
 
     struct Research: Codable {
         var seconds: Double
@@ -257,7 +274,7 @@ struct StepResult: Codable {
         var misfits: Int
         var kept: [Fact]
         var fieldsFilled: [String]
-        struct Fact: Codable { var label, value, source: String }
+        struct Fact: Codable { var label, value, source, quote: String; var url: URL }
     }
 }
 
@@ -278,6 +295,36 @@ func text(_ value: FieldValue) -> String {
     case .catches(let c): "\(c.count) catches"
     case .waypoints(let w): w.map(\.name).joined(separator: ", ")
     }
+}
+
+// MARK: - Regression checks
+
+/// Text of a page a fact cites, from the same cache research read it through.
+func pageText(_ fact: StepResult.Research.Fact, http: any HTTPClient) async -> String? {
+    guard let host = fact.url.host() else { return nil }
+    if host.hasSuffix("wikipedia.org") || host.hasSuffix("wikivoyage.org") {
+        let site = WikipediaProvider(http: http, host: host, id: host.hasSuffix("wikivoyage.org") ? "wikivoyage" : "wikipedia")
+        return try? await site.page(title: fact.source).text
+    }
+    guard let data = try? await http.data(from: fact.url) else { return nil }
+    guard let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else { return nil }
+    return HTMLText.document(html: html, url: fact.url).text
+}
+
+func regressions(_ result: StepResult, for c: Case, http: any HTTPClient) async -> [EvalChecks.Failure] {
+    var texts: [String: String] = [:]
+    for fact in result.research?.kept ?? [] where texts[fact.source] == nil {
+        texts[fact.source] = await pageText(fact, http: http)
+    }
+    let run = EvalChecks.Run(
+        queries: result.research?.queries ?? [], pages: result.research?.pages ?? [], pageTexts: texts,
+        facts: (result.research?.kept ?? []).map { .init(label: $0.label, value: $0.value, quote: $0.quote, source: $0.source) },
+        places: result.places ?? [], title: result.title, summary: result.summary, prompts: result.prompts ?? [])
+    // A model that couldn't be reached has nothing to check, and a summary written without
+    // research (--only writing) has no facts to name the river from.
+    let researched = result.research.map { $0.error == nil } ?? false
+    return EvalChecks.check(run, stops: c.stops.map(\.name), expecting: c.expect,
+                            researched: researched, wrote: researched && result.summary != nil)
 }
 
 // MARK: - Run
@@ -336,7 +383,7 @@ for candidate in candidates {
             result.research = .init(
                 seconds: took, error: failure, queries: report.queries, pages: report.pages, chunksRead: report.chunksRead,
                 invalidReplies: report.invalidReplies, proposed: report.proposed, verified: report.verified, misfits: report.misfits,
-                kept: day.discoveredFacts.map { .init(label: $0.label, value: $0.value, source: $0.sourceTitle) },
+                kept: day.discoveredFacts.map { .init(label: $0.label, value: $0.value, source: $0.sourceTitle, quote: $0.quote, url: $0.sourceURL) },
                 fieldsFilled: specs.compactMap { spec in day.fields[spec.id].map { "\(spec.label): \(text($0))" } })
             print("  research \(report.verified)/\(report.proposed) facts in \(Int(took)) s", terminator: "")
         }
@@ -345,13 +392,18 @@ for candidate in candidates {
             // The writer only sees facts the user kept; keep them all, to see what it does with them.
             day.discoveredFacts = day.discoveredFacts.map { var f = $0; f.status = .accepted; return f }
             var writing: DayWriting?
-            result.writingSeconds = await seconds { writing = try? await DayWriter.write(DayFacts(day), using: chain) }
+            let facts = DayFacts(day)
+            result.places = facts.places
+            result.writingSeconds = await seconds { writing = try? await DayWriter.write(facts, using: chain) }
             result.title = writing?.title
             result.summary = writing?.summary
             result.prompts = writing?.prompts
             result.wroteWith = writing?.modelID
             print("  wrote \"\(writing?.title ?? "")\"", terminator: "")
         }
+        let failures = await regressions(result, for: c, http: http)
+        result.failures = failures.map(\.description)
+        if !failures.isEmpty { print("  \(failures.count) checks failed", terminator: "") }
         if let metered = meters[candidate.id], let usedBefore {
             let used = metered.meter.usage() - usedBefore
             result.usage = used
@@ -393,6 +445,14 @@ for id in modelIDs {
     out += "| \(written.isEmpty ? "–" : "\(written.filter { $0.wroteWith == id }.count)/\(written.count)") | \(average(mine.compactMap(\.writingSeconds))) | \(cost(mine)) |\n"
 }
 out += "\n\"Passed quote check\" means the quote the model gave is really on the page. It doesn't mean the fact is about the right place or worth keeping: read the facts below for that.\n"
+let failedDays = results.filter { !($0.failures ?? []).isEmpty }
+out += "\n## Checks\n\n"
+if failedDays.isEmpty {
+    out += "Every regression check passed: pages read, summary names, quotes on their pages, no postcode or street address.\n"
+} else {
+    out += "| Model | Day | Failed |\n|---|---|---|\n"
+    for r in failedDays { out += "| \(r.model) | \(r.caseID) | \((r.failures ?? []).joined(separator: "<br>")) |\n" }
+}
 
 for id in modelIDs {
     let mine = results.filter { $0.model == id && $0.usage != nil }
@@ -427,6 +487,9 @@ for c in cases {
             out += "- **Summary:** \(summary)\n"
             if let prompts = r.prompts, !prompts.isEmpty { out += "- **Prompts:** \(prompts.joined(separator: " / "))\n" }
         }
+        if let failures = r.failures, !failures.isEmpty {
+            out += "- **Checks failed:**\n" + failures.map { "  - \($0)\n" }.joined()
+        }
         if let usage = r.usage, let dollars = r.dollars {
             out += "- **Cost:** \(String(format: "$%.4f", dollars)) (\(usage.calls) requests, \(usage.inputTokens.formatted()) in, \(usage.outputTokens.formatted()) out)\n"
         }
@@ -434,3 +497,7 @@ for c in cases {
 }
 try out.write(to: URL(fileURLWithPath: outPath), atomically: true, encoding: .utf8)
 print("Report: \(outPath)")
+if !failedDays.isEmpty {
+    print("\(failedDays.count) of \(results.count) days failed a regression check (see Checks in the report)")
+    if failOnCheck { exit(1) }
+}

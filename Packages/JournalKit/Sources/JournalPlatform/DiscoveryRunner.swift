@@ -16,12 +16,14 @@ public struct DiscoveryRunner {
     let maxPages = 6
     static let log = Logger(subsystem: "com.hoffmannet.WaypointJournal", category: "discovery")
 
-    public init(http: any HTTPClient = URLSessionHTTPClient(), chain: ResearchModelChain) {
+    /// - Parameter mapRetryDelays: seconds to wait before each further try of a busy map
+    ///   service (`OverpassProvider.retryDelays`); tests pass zeros.
+    public init(http: any HTTPClient = URLSessionHTTPClient(), chain: ResearchModelChain, mapRetryDelays: [Double] = [3, 8]) {
         self.http = http
         self.chain = chain
         wikipedia = WikipediaProvider(http: http)
         wikivoyage = WikipediaProvider(http: http, host: "en.wikivoyage.org", id: "wikivoyage")
-        overpass = OverpassProvider(http: http)
+        overpass = OverpassProvider(http: http, retryDelays: mapRetryDelays)
     }
 
     /// Nights on this day that research could help name.

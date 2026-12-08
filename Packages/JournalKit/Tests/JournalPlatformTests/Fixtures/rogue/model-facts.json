@@ -1,0 +1,16 @@
+{
+  "Grave Creek (Oregon)": [
+    {"label": "Put-in", "value": "Grave Creek boat ramp", "quote": "Near its mouth, by the Grave Creek Bridge, is the boat ramp where most trips down the wild section of the Rogue begin."},
+    {"label": "Rapids", "value": "Class V", "quote": "Grave Creek Rapid is rated Class V at high water."}
+  ],
+  "Rogue River (Oregon)": [
+    {"label": "Rogue River length", "value": "about 215 miles", "quote": "The Rogue River runs about 215 miles from the Cascade Range to the Pacific Ocean at Gold Beach."},
+    {"label": "Wild and Scenic", "value": "since 1968", "quote": "In 1968 the river was among the first eight in the United States named Wild and Scenic."}
+  ],
+  "Rainie Falls": [
+    {"label": "Rainie Falls", "value": "a drop of about 12 feet", "quote": "Rainie Falls is a drop of about 12 feet on the Rogue River"}
+  ],
+  "Rogue River": [
+    {"label": "Launch", "value": "Grave Creek boat ramp", "quote": "The usual launch is the Grave Creek boat ramp"}
+  ]
+}

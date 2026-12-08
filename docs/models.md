@@ -76,6 +76,14 @@ swift run journal-eval \
   encyclopedia services, and the model under test.
 - `--case ID`, `--only activity|research|writing`: run part of it.
 - `--context N`, `--timeout S`: the server models' context window and reply timeout.
+- `--check`: exit with status 1 if a regression check fails. The checks run on every run
+  and are listed under **Checks** in the report: the Rogue day must read two pages about
+  the Rogue River and one about Grave Creek, and its summary must name the Rogue River;
+  every kept fact's quote must be on the page it cites; and no postcode or street address
+  may appear in a search, the places line, a fact, the title, the summary or a prompt (the
+  Rogue day has a stop named only "97532" for that). The same checks run with no model and
+  no network in `swift test`: `EvalChecksTests` on recorded runs, and `RogueDayTests` (Mac
+  only), which runs research and writing on recorded pages with a scripted model.
 
 The built-in days are public places of the kinds the journal is for: fishing the Deschutes
 and the Mataura, skiing Mt. Bachelor, hiking Tumalo Falls and the Routeburn, rafting the
