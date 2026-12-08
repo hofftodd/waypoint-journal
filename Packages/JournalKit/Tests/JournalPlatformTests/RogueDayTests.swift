@@ -200,8 +200,9 @@ final class ScriptedModel: ResearchModel, @unchecked Sendable {
         case "research_plan":
             reply = ["queries": ["Rogue River rafting"], "questions": []]
         case "extracted":
-            let title = prompt.split(separator: "\n").first { $0.hasPrefix("Page: ") }
-                .map { String($0.dropFirst(6).prefix { $0 != "(" }).trimmingCharacters(in: .whitespaces) } ?? ""
+            // "Page: Grave Creek (Oregon) (en.wikipedia.org)": the title is all but the host.
+            let line = prompt.split(separator: "\n").first { $0.hasPrefix("Page: ") }.map { String($0.dropFirst(6)) } ?? ""
+            let title = line.range(of: " (", options: .backwards).map { String(line[..<$0.lowerBound]) } ?? line
             let found = (facts[title] ?? []).map { f -> [String: Any] in
                 ["label": f["label"]!, "value": f["value"]!, "number": NSNull(), "unit": "none", "scope": "place",
                  "fieldID": "", "quote": f["quote"]!, "appliesTo": ""]
