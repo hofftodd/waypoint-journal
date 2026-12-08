@@ -1,0 +1,17 @@
+{
+  "queries": ["Grave Creek rafting", "97532 rafting"],
+  "pages": ["Grave Creek (Oregon)", "Rand Ranger Station"],
+  "pageTexts": {
+    "Grave Creek (Oregon)": "Grave Creek is a tributary of the Rogue River in Josephine County.\nIts mouth, near the Grave Creek Bridge, is the usual put-in for trips down the wild section.",
+    "Rand Ranger Station": "The Rand Ranger Station issues permits for the wild section."
+  },
+  "facts": [
+    {"label": "Put-in", "value": "Grave Creek", "quote": "is the usual put-in for trips down the wild section", "source": "Grave Creek (Oregon)"},
+    {"label": "Permits", "value": "issued at Rand", "quote": "Permits are issued daily at Rand from May to October.", "source": "Rand Ranger Station"},
+    {"label": "Rapid class", "value": "III", "quote": "Class III", "source": "Rogue River (Oregon)"}
+  ],
+  "places": ["Grave Creek Boat Ramp", "97532", "61065 Minaret Cir"],
+  "title": "A day on Grave Creek",
+  "summary": "We spent the day on Grave Creek, from the boat ramp to 61065 Minaret Cir and 97532. Rand Ranger Station issues permits.",
+  "prompts": ["What was Grave Creek like?"]
+}

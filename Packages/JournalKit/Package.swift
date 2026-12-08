@@ -15,6 +15,9 @@ let appleTargets: [Target] = [
     .target(name: "JournalStore", dependencies: ["JournalCore"]),
     .target(name: "JournalPlatform", dependencies: ["JournalCore", "JournalStore"]),
     .testTarget(name: "JournalStoreTests", dependencies: ["JournalStore", "JournalCore"]),
+    // Research and writing on recorded pages with a scripted model: no network, no live model.
+    .testTarget(name: "JournalPlatformTests", dependencies: ["JournalPlatform", "JournalStore", "JournalCore"],
+                resources: [.copy("Fixtures")]),
     // Compares models on the app's own AI steps (docs/models.md). Mac only: `swift run journal-eval`.
     .executableTarget(name: "journal-eval", dependencies: ["JournalCore", "JournalStore", "JournalPlatform"],
                       path: "Sources/JournalEval"),

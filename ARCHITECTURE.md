@@ -208,10 +208,15 @@ closures that hop to the main actor themselves.
   fixtures. Runs on macOS and Linux.
 - **`JournalStoreTests`**: SwiftData behaviour against in-memory and on-disk stores,
   including a second context standing in for another device.
+- **`JournalPlatformTests`**: research and writing (`DiscoveryRunner`, `DayWriter`) on
+  recorded pages with a scripted model, for the faults the model comparisons found: the
+  Rogue day's pages, a busy map service, address-only stops. Apple platforms only.
 - **`journal-eval`**: not a test suite; a measurement of the models on real pipeline code.
+  Its regression checks (`EvalChecks`, `--check`) are the same ones the tests run.
 
-There are no UI tests and no tests for `JournalPlatform`, which is where the device
-frameworks are. That's the main gap: every crash so far came from that layer or from sync.
+There are no UI tests, and the rest of `JournalPlatform`, which is where the device
+frameworks are, has none. That's the main gap: every crash so far came from that layer or
+from sync.
 
 ```sh
 cd Packages/JournalKit && swift test

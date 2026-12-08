@@ -1,0 +1,6 @@
+{"query":{"geosearch":[
+  {"title":"Rainie Falls","dist":3150},
+  {"title":"Horse Range (Oregon)","dist":4020},
+  {"title":"Rand Ranger Station","dist":5600},
+  {"title":"Galice, Oregon","dist":8900}
+]}}

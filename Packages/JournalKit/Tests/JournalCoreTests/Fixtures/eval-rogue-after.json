@@ -1,0 +1,19 @@
+{
+  "queries": ["Rogue River rafting Grave Creek", "Rogue River Wild and Scenic section"],
+  "pages": ["Grave Creek (Oregon)", "Rogue River (Oregon)", "Rainie Falls", "Rogue River"],
+  "pageTexts": {
+    "Rogue River (Oregon)": "The Rogue River flows about 215 miles from the Cascade Range to the Pacific Ocean at Gold Beach.\nIn 1968 the river was among the first eight in the country named Wild and Scenic.\nThe wild section below Grave Creek is run by rafts and drift boats under a permit system.",
+    "Grave Creek (Oregon)": "Grave Creek is a tributary of the Rogue River in Josephine County.\nIts mouth, near the Grave Creek Bridge, is the usual put-in for trips down the wild section.",
+    "Rainie Falls": "Rainie Falls is a drop of about 12 feet on the Rogue River, two miles below Grave Creek.\nMost boaters line their craft down the fish ladder on the right."
+  },
+  "facts": [
+    {"label": "Length", "value": "about 215 miles", "quote": "The Rogue River flows about 215 miles from the Cascade Range to the Pacific Ocean at Gold Beach.", "source": "Rogue River (Oregon)"},
+    {"label": "Wild and Scenic", "value": "since 1968", "quote": "In 1968 the river was among the first eight in the country named Wild and Scenic.", "source": "Rogue River (Oregon)"},
+    {"label": "Put-in", "value": "Grave Creek", "quote": "is the usual put-in for trips down the wild section", "source": "Grave Creek (Oregon)"},
+    {"label": "Rainie Falls", "value": "about 12 feet", "quote": "Rainie Falls is a drop of about 12 feet on the Rogue River", "source": "Rainie Falls"}
+  ],
+  "places": ["Grave Creek Boat Ramp"],
+  "title": "Down the Rogue from Grave Creek",
+  "summary": "We put in at the Grave Creek Boat Ramp and rafted 19 km down the Rogue River. The wild section below Grave Creek has been Wild and Scenic since 1968. Rainie Falls drops about 12 feet two miles below the put-in.",
+  "prompts": ["How did you get past Rainie Falls?", "What was it like pushing off from Grave Creek Boat Ramp?"]
+}
