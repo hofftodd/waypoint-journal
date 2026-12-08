@@ -167,13 +167,33 @@ struct DayView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             }
+            if day.needsActivityConfirmation {
+                HStack {
+                    Text(ActivityQuestion.question(day)).font(.subheadline)
+                    Spacer()
+                    Button("Yes") {
+                        day.confirmActivity()
+                        model.enrichment.enqueue(for: day)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                if day.awaitsActivityAnswer() {
+                    Text("The summary and research wait for your answer, so they're written about the right day.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
         } footer: {
             Label("marks what Waypoint filled in. Edit any value to replace it.", systemImage: "sparkles")
         }
     }
 
     private func activityPicker(title: String) -> some View {
-        Picker(title, selection: Binding { day.activity } set: { day.chooseActivity($0) }) {
+        Picker(title, selection: Binding { day.activity } set: {
+            day.chooseActivity($0)
+            // A summary and research held for the user's answer can go ahead now.
+            model.enrichment.enqueue(for: day)
+        }) {
             ForEach(ActivityKind.allCases) { kind in
                 Label(kind.title, systemImage: kind.symbol).tag(kind)
             }

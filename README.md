@@ -15,8 +15,9 @@ edges, and it changes often.
 - **Journals only days away.** Home, work and errands get no entry. A day that's clearly a
   trip gets one on its own. A doubtful one is asked about first: "Thu, Dec 4: a day out?
   You spent a while 45 km from home, near Maupin."
-- **Recognizes the activity** from stops, movement, Apple Watch workouts and photos, then
-  asks you to confirm: "Did you go hiking? 8.1 km on Deschutes River Trail."
+- **Recognizes the activity** from stops, movement, Apple Watch workouts and photos. When
+  it isn't sure, it asks before researching the day: "Did you go hiking yesterday? Was it
+  on Deschutes River Trail?" Home days and plain ones aren't asked about.
 - **Fills in the day when you're back online:**
   - weather, from WeatherKit or Open-Meteo;
   - river flow, temperature and gauge height, from USGS and New Zealand's regional councils;

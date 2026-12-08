@@ -108,8 +108,9 @@ final class AppModel {
             content.title = "A day out on \(candidate.date.formatted(.dateTime.weekday(.wide)))?"
             content.body = candidate.sentence + " Tap to add it to your journal."
         } else if let day = activities.first {
-            let question = ActivityQuestion.question(day.activity)
-            content.title = question.prefix(1).uppercased() + question.dropFirst() + " on \(day.date.formatted(.dateTime.weekday(.wide)))?"
+            // Worded for when it arrives: at 8 am the day before is "yesterday".
+            let arrives = Calendar.current.nextDate(after: .now, matching: DateComponents(hour: 8), matchingPolicy: .nextTime) ?? .now
+            content.title = ActivityQuestion.question(day, now: arrives)
             content.body = ActivityQuestion.detail(day) ?? "Tap to confirm, or say what you did."
         } else if let stay = nights.first?.overnight {
             content.title = nights.count == 1 ? "Where did you camp last night?" : "\(nights.count) nights need a name"

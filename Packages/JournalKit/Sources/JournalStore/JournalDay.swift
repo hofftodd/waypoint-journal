@@ -92,11 +92,20 @@ public final class JournalDay {
         touch()
     }
 
-    /// Whether the user should be asked if the app's choice is right (docs/plan.md, Asking).
-    /// Not when they picked it, nor when it's the activity of the trip the day is in.
+    /// Whether the user should be asked if the app's choice is right (docs/plan.md,
+    /// Confirming the activity). Not when they picked it, nor when it's the activity of the
+    /// trip the day is in, nor when the evidence is plain or it was an ordinary day at home
+    /// (`ActivityConfirmation.isSure`).
     public var needsActivityConfirmation: Bool {
         guard let source = activitySource, source != .user else { return false }
-        return trip?.path.reversed().compactMap(\.activity).first != activity
+        guard trip?.path.reversed().compactMap(\.activity).first != activity else { return false }
+        return !ActivityConfirmation.isSure(of: activity, guesses: activityGuesses)
+    }
+
+    /// Whether the day's summary and research should wait for the user's answer about the
+    /// activity: while the question is open, for a few days after the day ends.
+    public func awaitsActivityAnswer(now: Date = .now) -> Bool {
+        needsActivityConfirmation && ActivityConfirmation.holdsWriting(dayEnd: interval.end, now: now)
     }
 
     /// "Yes, that's what I did": the app's choice becomes the user's.

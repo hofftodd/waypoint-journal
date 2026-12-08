@@ -20,7 +20,7 @@ struct NeedsYouView: View {
         return stay.needsUser || stay.needsConfirmation
     }
 
-    /// Recent days whose activity the app chose and the user hasn't confirmed.
+    /// Recent days whose activity the app chose, wasn't sure of, and the user hasn't confirmed.
     static func needsActivity(_ day: JournalDay) -> Bool {
         day.needsActivityConfirmation && day.date >= Date.now.addingTimeInterval(-14 * 86_400)
     }
@@ -46,7 +46,7 @@ struct NeedsYouView: View {
                     Button { confirming = day } label: {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(day.date.formatted(.dateTime.weekday().month().day())): \(ActivityQuestion.question(day.activity))?")
+                                Text(ActivityQuestion.question(day))
                                 if let detail = ActivityQuestion.detail(day) {
                                     Text(detail).font(.caption).foregroundStyle(.secondary)
                                 }
@@ -76,15 +76,27 @@ struct NeedsYouView: View {
             } message: { candidate in
                 Text(candidate.sentence + " “Not a Trip” also stops asking about that place.")
             }
-            .confirmationDialog(confirming.map { ActivityQuestion.question($0.activity) + "?" } ?? "",
+            .confirmationDialog(confirming.map { ActivityQuestion.question($0) } ?? "",
                                 isPresented: Binding { confirming != nil } set: { if !$0 { confirming = nil } },
                                 titleVisibility: .visible, presenting: confirming) { day in
-                Button("Yes, \(day.activity.title)") { day.confirmActivity() }
+                Button("Yes, \(day.activity.title)") {
+                    day.confirmActivity()
+                    // The summary and research were waiting for this answer.
+                    model.enrichment.enqueue(for: day)
+                }
                 // The app's next-best guesses, one tap each.
                 ForEach(ActivityQuestion.alternatives(day)) { kind in
                     Button("No, \(kind.title)") {
                         day.chooseActivity(kind)
                         Task { await model.draft(day) }
+                    }
+                }
+                // Right activity, wrong place: open the day to set where it was. Setting the
+                // location runs the lookups and research again there.
+                if ActivityQuestion.asksAboutPlace(day) {
+                    Button("\(day.activity.title), Somewhere Else") {
+                        day.confirmActivity()
+                        select(.day(day.id))
                     }
                 }
                 Button("Something Else…") { select(.day(day.id)) }
@@ -96,39 +108,34 @@ struct NeedsYouView: View {
     }
 }
 
-/// How the app asks about the activity it chose: "Did you go hiking? 8.1 km on the
-/// Deschutes River Trail, from Benham Falls to Dillon Falls."
+/// How the app asks about the activity it chose: "Did you go hiking yesterday?", then
+/// "Was it on Deschutes River Trail? 8.1 km recorded." The wording is `ActivityPrompt`'s.
 enum ActivityQuestion {
-    static func question(_ kind: ActivityKind) -> String {
-        switch kind {
-        case .hiking: "did you go hiking"
-        case .fishing: "did you go fishing"
-        case .skiing: "did you go skiing"
-        case .biking: "did you go for a ride"
-        case .rafting: "were you on the river"
-        case .camping: "did you go camping"
-        case .roadTrip: "was this a road trip"
-        case .travel: "were you travelling"
-        case .home: "was this a day at home"
-        }
+    /// `now` is when it's read: the morning notification is worded for 8 am.
+    static func question(_ day: JournalDay, now: Date = .now) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = day.timeZone
+        return ActivityPrompt.question(day.activity, on: day.date, now: now, calendar: calendar)
     }
 
-    /// What the app saw, for the line under the question; nil when it has nothing to show.
+    /// The place to confirm and what the app measured, for the line under the question;
+    /// nil when it has nothing to show.
     static func detail(_ day: JournalDay) -> String? {
         var parts: [String] = []
+        if let ask = ActivityPrompt.placeQuestion(trail: day.trailName, place: mainPlace(day)) { parts.append(ask) }
         if let track = day.trackSummary, track.distanceMetres >= 500 {
             parts.append(Measurement(value: track.distanceMetres, unit: UnitLength.meters)
-                .formatted(.measurement(width: .abbreviated, usage: .road)))
+                .formatted(.measurement(width: .abbreviated, usage: .road)) + " recorded.")
         }
-        let trail = ActivityCatalog.fields(for: day.activity).first { $0.source == .trailName }
-            .flatMap { spec -> String? in if case .text(let t) = day.fields[spec.id] { t } else { nil } }
-        if let trail, !trail.isEmpty { parts.append("on \(trail)") }
-        let names = day.sortedVisits.compactMap(\.name)
-        if let first = names.first, let last = names.last {
-            parts.append(first == last ? (trail == first ? "" : "at \(first)") : "from \(first) to \(last)")
-        }
-        let text = parts.filter { !$0.isEmpty }.joined(separator: " ")
-        return text.isEmpty ? nil : text.prefix(1).uppercased() + text.dropFirst() + "."
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    static func asksAboutPlace(_ day: JournalDay) -> Bool {
+        ActivityPrompt.placeQuestion(trail: day.trailName, place: mainPlace(day)) != nil
+    }
+
+    static func mainPlace(_ day: JournalDay) -> String? {
+        day.sortedVisits.max { ($0.duration ?? 0) < ($1.duration ?? 0) }?.name
     }
 
     /// Up to two other activities the app considered, best first.
