@@ -80,9 +80,7 @@ struct NeedsYouView: View {
                                 isPresented: Binding { confirming != nil } set: { if !$0 { confirming = nil } },
                                 titleVisibility: .visible, presenting: confirming) { day in
                 Button("Yes, \(day.activity.title)") {
-                    day.confirmActivity()
-                    // The summary and research were waiting for this answer.
-                    model.enrichment.enqueue(for: day)
+                    model.enrichment.answerActivity(for: day)
                 }
                 // The app's next-best guesses, one tap each.
                 ForEach(ActivityQuestion.alternatives(day)) { kind in
@@ -95,7 +93,8 @@ struct NeedsYouView: View {
                 // location runs the lookups and research again there.
                 if ActivityQuestion.asksAboutPlace(day) {
                     Button("\(day.activity.title), Somewhere Else") {
-                        day.confirmActivity()
+                        // The summary and research go ahead now; a new location redoes them.
+                        model.enrichment.answerActivity(for: day)
                         select(.day(day.id))
                     }
                 }
