@@ -165,9 +165,14 @@ final class AppModel {
 
     private func scheduleRefresh() {
         #if os(iOS)
-        let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
-        request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
-        try? BGTaskScheduler.shared.submit(request)   // a refused request just means no early wake-up
+        // iOS 27 deprecates submit(_:) for submitTaskRequest, which Apple says not to call on
+        // the main thread, so it runs detached. A refused request just means no early wake-up.
+        let id = Self.refreshTaskID
+        Task.detached(priority: .utility) {
+            let request = BGAppRefreshTaskRequest(identifier: id)
+            request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
+            try? await BGTaskScheduler.shared.submitTaskRequest(request)
+        }
         #endif
     }
 }
