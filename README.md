@@ -71,7 +71,8 @@ To run it on your own devices:
 1. In `project.yml`, change the bundle identifier prefix and the development team to yours.
 2. In `project.yml`, the two entitlements files and
    `Packages/JournalKit/Sources/JournalStore/JournalStore.swift`, change the iCloud
-   container to your own.
+   container to your own, and in the first three the key-value store identifier to your
+   bundle identifier.
 3. Enable iCloud (CloudKit), WeatherKit, HealthKit and push notifications for your App ID.
 
 The logic and its tests run without Xcode, on macOS or Linux:

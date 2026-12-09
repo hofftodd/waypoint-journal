@@ -33,6 +33,9 @@ targets:
       properties:
         com.apple.developer.icloud-container-identifiers: [iCloud.com.hoffmannet.WaypointJournal]
         com.apple.developer.icloud-services: [CloudKit]
+        # iCloud key-value storage, for the AI settings (SettingsSync). One identifier for
+        # both platforms, so the Mac and the iPhone share the same store.
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.hoffmannet.WaypointJournal
         com.apple.developer.weatherkit: true
         aps-environment: development
         com.apple.security.app-sandbox: true

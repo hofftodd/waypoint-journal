@@ -55,6 +55,11 @@ Two SwiftData stores in one container (`JournalStore.makeContainer`):
   `trackSummaryData`, …) with typed accessors. Adding a field to one of those structs needs
   no CloudKit schema change, which matters because a production CloudKit schema can only be
   changed by deploying it from the dashboard.
+- **The AI settings sync through iCloud's key-value store** (`SettingsSync`): which model
+  does each job, the model server, research on or off. Location capture and Apple Health
+  stay per device, API keys go through iCloud Keychain, and a copy in `UserDefaults` is the
+  fallback without iCloud. A device that still has the defaults never overwrites choices made
+  on another.
 - **Small device-only state is in `UserDefaults`**: the 30-day stop log, the estimated home,
   dismissed dates, dates this device made entries for, open questions, and the paid model's
   monthly spend.

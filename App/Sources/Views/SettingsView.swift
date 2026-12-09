@@ -78,7 +78,7 @@ struct SettingsView: View {
             } header: {
                 Text("Which model does what")
             } footer: {
-                Text("Automatic tries Apple's models and your server in the order set below. A model that isn't set up yet is skipped. With the fallback off, research waits and tries again later; the activity and summary fall back to the app's own rules. A model that answers but is busy is always waited for, never replaced.")
+                Text("Automatic tries Apple's models and your server in the order set below. A model that isn't set up yet is skipped. With the fallback off, research waits and tries again later; the activity and summary fall back to the app's own rules. A model that answers but is busy is always waited for, never replaced. These choices, and the settings for research and your models, are the same on all your devices through iCloud; location and Apple Health are set on each device.")
             }
 
             Section {
@@ -148,6 +148,11 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .onAppear { urlsText = settings.serverURLs.joined(separator: "\n") }
         .onChange(of: settings) { settings.save() }
+        // Model choices made on another device (SettingsSync).
+        .onReceive(NotificationCenter.default.publisher(for: SettingsSync.changedElsewhere)) { _ in
+            settings = IntelligenceSettings.load()
+            urlsText = settings.serverURLs.joined(separator: "\n")
+        }
         .onChange(of: urlsText) {
             settings.serverURLs = urlsText.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.isEmpty }
         }
