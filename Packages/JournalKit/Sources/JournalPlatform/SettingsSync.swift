@@ -106,6 +106,9 @@ public enum SettingsSync {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var current: (any SettingsCloud)?
     nonisolated(unsafe) private static var observer: (any NSObjectProtocol)?
+    /// The device's settings that changes from iCloud go to (UserDefaults isn't Sendable, so
+    /// the observer reads it here on the main actor rather than capturing it).
+    @MainActor private static var observedDefaults: UserDefaults = .standard
 
     /// The store `load()` and `save()` use by default; nil (the default) keeps settings on
     /// this device only.
@@ -120,6 +123,7 @@ public enum SettingsSync {
     public static func start(_ cloud: any SettingsCloud = ICloudSettings(), defaults: UserDefaults = .standard) {
         guard observer == nil else { return }
         self.cloud = cloud
+        observedDefaults = defaults
         cloud.synchronize()
         fillEmptyCloud(cloud, defaults: defaults)
         // Delivered on the main queue, so the handler runs on the main actor (ARCHITECTURE.md,
@@ -130,7 +134,7 @@ public enum SettingsSync {
             let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String]
             guard keys?.contains(SharedAISettings.key) ?? true else { return }
             MainActor.assumeIsolated {
-                if received(cloud, defaults: defaults, reason: reason) {
+                if received(cloud, defaults: observedDefaults, reason: reason) {
                     NotificationCenter.default.post(name: changedElsewhere, object: nil)
                 }
             }
