@@ -82,16 +82,34 @@ public struct IntelligenceSettings: Codable, Sendable, Equatable {
 
     public static let apiKeyAccount = "model-server-api-key"
     public static let anthropicKeyAccount = "anthropic-api-key"
-    private static let defaultsKey = "IntelligenceSettings"
+    static let defaultsKey = "IntelligenceSettings"
 
-    public static func load() -> IntelligenceSettings {
-        guard let data = UserDefaults.standard.data(forKey: defaultsKey),
+    /// This device's settings, with the ones shared through iCloud (`SharedAISettings`) taken
+    /// from there when the app has turned sync on. Without iCloud, the copy on this device.
+    public static func load(defaults: UserDefaults = .standard,
+                            cloud: (any SettingsCloud)? = SettingsSync.cloud) -> IntelligenceSettings {
+        var settings = local(defaults)
+        if let cloud, let shared = SharedAISettings.read(cloud) { shared.apply(to: &settings) }
+        return settings
+    }
+
+    /// The copy kept on this device, which is also the fallback when iCloud isn't there.
+    static func local(_ defaults: UserDefaults) -> IntelligenceSettings {
+        guard let data = defaults.data(forKey: defaultsKey),
               let s = try? JSONDecoder().decode(IntelligenceSettings.self, from: data) else { return IntelligenceSettings() }
         return s
     }
 
-    public func save() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.defaultsKey)
+    /// Saves on this device, and sends the shared settings to the user's other devices when
+    /// they differ from what iCloud already holds (so saving unchanged settings sends nothing).
+    public func save(defaults: UserDefaults = .standard, cloud: (any SettingsCloud)? = SettingsSync.cloud, now: Date = .now) {
+        defaults.set(try? JSONEncoder().encode(self), forKey: Self.defaultsKey)
+        guard let cloud else { return }
+        var mine = SharedAISettings(self)
+        if let current = SharedAISettings.read(cloud), current.sameValues(as: mine) { return }
+        mine.updatedAt = now
+        mine.write(to: cloud)
+        defaults.set(now, forKey: SettingsSync.sentKey)
     }
 
     // MARK: Models

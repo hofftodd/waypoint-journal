@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import JournalStore
+import JournalPlatform
 
 @main
 struct WaypointJournalApp: App {
@@ -41,6 +42,8 @@ struct WaypointJournalApp: App {
                 container = try! JournalStore.makeContainer(inMemory: true)
             }
         }
+        // Model choices and the other AI settings follow the user between devices.
+        SettingsSync.start()
         let model = AppModel(container: container, syncEnabled: syncEnabled)
         model.registerBackgroundTasks()
         _model = State(initialValue: model)
