@@ -40,6 +40,14 @@ public final class EnrichmentRunner {
         monitor.start(queue: .main)
     }
 
+    /// The user answered the activity question: keep `kind` (nil: the app's guess was right)
+    /// and queue the summary and research that were waiting for the answer. Every answer
+    /// goes through here, so none leaves them waiting until the next launch.
+    public func answerActivity(_ kind: ActivityKind? = nil, for day: JournalDay) {
+        day.chooseActivity(kind ?? day.activity)
+        enqueue(for: day)
+    }
+
     /// Queue the lookups a day needs, skipping kinds already queued for it and kinds that
     /// already ran on what the day has now (docs/plan.md, When AI runs again): opening the
     /// app doesn't redo a finished day. `requeue` (Update with AI, a new location) redoes all.
