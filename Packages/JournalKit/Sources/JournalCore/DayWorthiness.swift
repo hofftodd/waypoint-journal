@@ -113,24 +113,45 @@ public enum DayWorthiness {
         max(minimumOutingMetres, (e.usualReachMetres ?? 0) * 1.5)
     }
 
+    /// How far from home is a trip for this user: 80 km, or twice as far as usual if that's
+    /// more, so a long commute isn't a trip every working day.
+    public static func tripThresholdMetres(_ e: DayEvidence) -> Double {
+        max(tripMetres, (e.usualReachMetres ?? 0) * 2)
+    }
+
+    /// Workouts that could make a day: 20 minutes or more, of a kind the journal has.
+    static func journalWorkout(_ e: DayEvidence) -> WorkoutSignal? {
+        e.workouts.first { $0.durationSeconds >= 20 * 60 && $0.kind != nil }
+    }
+
     public static func verdict(_ e: DayEvidence) -> DayVerdict {
         if e.inTrip { return .entry("part of a trip") }
-        if let w = e.workouts.first(where: { $0.durationSeconds >= 20 * 60 && $0.kind != nil }) {
-            return .entry("\(w.name) workout")
-        }
         // Without a home there's no telling a day out from a day in, so only trips and
         // workouts count. The phone learns home after a few nights.
-        guard let home = e.home else { return .none }
+        guard let home = e.home else {
+            if let w = journalWorkout(e) { return .entry("\(w.name) workout") }
+            return .none
+        }
         let isRoutine = { (c: Coordinate) in
             c.distance(to: home) <= homeRadius || e.routinePlaces.contains { $0.distance(to: c) <= routineRadius }
+        }
+        let outing = outingMetres(e)
+        // How far the day went from home, leaving out home, work and other routine places.
+        let reach = (e.positions + e.stops).filter { !isRoutine($0) }.map { $0.distance(to: home) }.max() ?? 0
+        // A workout makes the day only when it went somewhere: an indoor workout (no route)
+        // or a ride round the neighbourhood is a day at home. On a work day (an hour or more
+        // at a routine place that isn't home) it has to go as far as a day out, so a ride to
+        // the office isn't an entry.
+        if let w = journalWorkout(e), w.hasRoute {
+            let atWork = e.longStops.contains { $0.distance(to: home) > homeRadius && isRoutine($0) }
+            if reach >= (atWork ? outing : awayMetres) { return .entry("\(w.name) workout") }
         }
         if let night = e.night, night.distance(to: home) >= awayMetres, !isRoutine(night) {
             return .entry("a night away from home")
         }
-        if let far = (e.positions + e.stops).filter({ !isRoutine($0) }).map({ $0.distance(to: home) }).max(), far >= tripMetres {
-            return .entry(String(format: "%.0f km from home", far / 1000))
+        if reach >= tripThresholdMetres(e) {
+            return .entry(String(format: "%.0f km from home", reach / 1000))
         }
-        let outing = outingMetres(e)
         let away = { (c: Coordinate) in !isRoutine(c) && c.distance(to: home) >= outing }
         if let stop = e.longStops.filter(away).max(by: { $0.distance(to: home) < $1.distance(to: home) }) {
             return .ask(String(format: "spent a while %.0f km from home", stop.distance(to: home) / 1000), at: stop)
