@@ -367,7 +367,7 @@ gives one of three verdicts:
 
 | Verdict | When |
 |---|---|
-| **Entry** | The date is inside a trip; a Health workout of 20 min or more of a kind the journal has (hike, ride, ski, paddle, fishing); the night was spent 5 km or more from home; or the day went 80 km or more from home |
+| **Entry** | The date is inside a trip; a Health workout of 20 min or more of a kind the journal has (hike, ride, ski, paddle, fishing) that went somewhere (see below); the night was spent 5 km or more from home; or the day went 80 km or more from home (twice the usual reach, if that's more) |
 | **Ask** | A stop of an hour or more, or 5+ photos, further from home than a day out starts, at a place that isn't routine |
 | **Nothing** | Everything else |
 
@@ -375,6 +375,13 @@ gives one of three verdicts:
   and half of them), worked out on the device.
 - **Routine places** (work, the gym) are stops on 4+ days of the last 3 weeks, plus every
   place the user answered "Not a trip" about. Nothing at a routine place counts.
+- **Workouts** count only when they went somewhere: one with a route, on a day that went 5 km
+  or more from home outside routine places. On a work day (an hour or more at a routine
+  place that isn't home) it has to reach as far as a day out starts, so a ride to the
+  office doesn't make an entry. Indoor workouts (no route) never do. Before home is known,
+  any such workout still makes an entry.
+- **Fixes** less accurate than 200 m don't count, so a cell-tower guess can't turn a day at
+  home into a trip.
 - **A day out starts** at 15 km from home, or half as far again as the user's usual reach
   if that's more (`HomeEstimate.usualReach`: the median, over the last 3 weeks, of each
   day's furthest stop). Someone who commutes 22 km isn't asked about anything inside 33 km.

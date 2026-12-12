@@ -7,8 +7,8 @@ struct DayWorthinessTests {
     func offset(_ metresNorth: Double) -> Coordinate {
         Coordinate(latitude: home.latitude + metresNorth / 111_000, longitude: home.longitude)
     }
-    func workout(_ kind: ActivityKind?, minutes: Double) -> WorkoutSignal {
-        WorkoutSignal(kind: kind, name: "Hiking", start: .now, end: .now.addingTimeInterval(minutes * 60))
+    func workout(_ kind: ActivityKind?, minutes: Double, name: String = "Hiking", hasRoute: Bool = true) -> WorkoutSignal {
+        WorkoutSignal(kind: kind, name: name, start: .now, end: .now.addingTimeInterval(minutes * 60), hasRoute: hasRoute)
     }
 
     @Test func aDayAtHomeGetsNothing() {
@@ -54,12 +54,50 @@ struct DayWorthinessTests {
     }
 
     @Test func workoutsTripsAndPhotosCount() {
-        #expect(DayWorthiness.verdict(DayEvidence(home: home, workouts: [workout(.hiking, minutes: 90)])) == .entry("Hiking workout"))
-        #expect(DayWorthiness.verdict(DayEvidence(home: home, workouts: [workout(.hiking, minutes: 10)])) == .none)
+        let trail = [offset(12_000), offset(14_000)]
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, positions: trail, workouts: [workout(.hiking, minutes: 90)])) == .entry("Hiking workout"))
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, positions: trail, workouts: [workout(.hiking, minutes: 10)])) == .none)
+        // Before home is known, a workout is all there is to go on.
+        #expect(DayWorthiness.verdict(DayEvidence(workouts: [workout(.hiking, minutes: 90)])) == .entry("Hiking workout"))
         #expect(DayWorthiness.verdict(DayEvidence(inTrip: true)) == .entry("part of a trip"))
         let photos = (0..<5).map { offset(30_000 + Double($0) * 100) as Coordinate? }
         #expect(DayWorthiness.verdict(DayEvidence(home: home, photoLocations: photos)) == .ask("took 5 photos 30 km from home", at: photos[0]))
         #expect(DayWorthiness.verdict(DayEvidence(home: home, photoLocations: [home, home, home, home, home, nil])) == .none)
+    }
+
+    @Test func anIndoorWorkoutIsADayAtHome() {
+        // A trainer ride or a treadmill: no route, so nowhere was gone.
+        let e = DayEvidence(home: home, positions: [home], workouts: [workout(.biking, minutes: 60, name: "Cycling", hasRoute: false)])
+        #expect(DayWorthiness.verdict(e) == .none)
+    }
+
+    @Test func aRideRoundTheNeighbourhoodIsADayAtHome() {
+        let loop = [offset(1_500), offset(3_000), offset(2_000)]
+        let e = DayEvidence(home: home, positions: loop, workouts: [workout(.biking, minutes: 45, name: "Cycling")])
+        #expect(DayWorthiness.verdict(e) == .none)
+    }
+
+    @Test func aRideToWorkIsAWorkDay() {
+        let work = offset(22_000)
+        let commute = [offset(5_000), offset(12_000), offset(20_000), work]
+        let ride = workout(.biking, minutes: 60, name: "Cycling")
+        let e = DayEvidence(home: home, positions: commute, stops: [work], longStops: [work],
+                            routinePlaces: [work], usualReachMetres: 22_000, workouts: [ride])
+        #expect(DayWorthiness.verdict(e) == .none)
+        // A ride that goes well past the office after work is a day out.
+        var further = e
+        further.positions += [offset(40_000)]
+        #expect(DayWorthiness.verdict(further) == .entry("Cycling workout"))
+    }
+
+    @Test func aLongCommuteIsntATrip() {
+        let work = offset(95_000)
+        let commute = [offset(30_000), offset(60_000), offset(93_000), work]
+        let e = DayEvidence(home: home, positions: commute, stops: [work], longStops: [work],
+                            routinePlaces: [work], usualReachMetres: 95_000)
+        #expect(DayWorthiness.verdict(e) == .none)
+        // Before the commute is learned, 80 km still makes a trip.
+        #expect(DayWorthiness.verdict(DayEvidence(home: home, positions: commute)) == .entry("95 km from home"))
     }
 
     @Test func withoutAHomeOnlyTripsAndWorkoutsCount() {

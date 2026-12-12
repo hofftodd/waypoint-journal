@@ -194,10 +194,17 @@ public enum DayGate {
                     stops: day.sortedVisits.map(\.coordinate)).furthestFromHome
     }
 
+    /// Fixes less accurate than this don't count towards a day's verdict.
+    static let maxFixAccuracyMetres: Double = 200
+
     static func evidence(for interval: DateInterval, full: Bool, in context: ModelContext) async -> DayEvidence {
         let start = interval.start, end = interval.end
         let descriptor = FetchDescriptor<LocationSample>(predicate: #Predicate { $0.timestamp >= start && $0.timestamp < end })
-        let positions = ((try? context.fetch(descriptor)) ?? []).map(\.trackPoint.coordinate)
+        // A fix that could be kilometres out (a cell-tower guess) could make a trip of a day
+        // at home; leave those out.
+        let positions = ((try? context.fetch(descriptor)) ?? [])
+            .filter { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= maxFixAccuracyMetres }
+            .map(\.trackPoint.coordinate)
         let all = loggedStops
         let today = all.filter { interval.contains($0.time) }
         let home = home(in: context)
