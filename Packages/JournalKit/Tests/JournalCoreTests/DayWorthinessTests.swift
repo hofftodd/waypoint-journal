@@ -71,6 +71,12 @@ struct DayWorthinessTests {
         #expect(DayWorthiness.verdict(e) == .none)
     }
 
+    @Test func anIndoorWorkoutDoesntHideALaterHike() {
+        let trainer = workout(.biking, minutes: 45, name: "Cycling", hasRoute: false)
+        let e = DayEvidence(home: home, positions: [offset(12_000)], workouts: [trainer, workout(.hiking, minutes: 90)])
+        #expect(DayWorthiness.verdict(e) == .entry("Hiking workout"))
+    }
+
     @Test func aRideRoundTheNeighbourhoodIsADayAtHome() {
         let loop = [offset(1_500), offset(3_000), offset(2_000)]
         let e = DayEvidence(home: home, positions: loop, workouts: [workout(.biking, minutes: 45, name: "Cycling")])

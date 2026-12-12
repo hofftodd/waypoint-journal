@@ -120,8 +120,9 @@ public enum DayWorthiness {
     }
 
     /// Workouts that could make a day: 20 minutes or more, of a kind the journal has.
-    static func journalWorkout(_ e: DayEvidence) -> WorkoutSignal? {
-        e.workouts.first { $0.durationSeconds >= 20 * 60 && $0.kind != nil }
+    /// With `outdoor`, only one with a route (an indoor session earlier doesn't hide a hike later).
+    static func journalWorkout(_ e: DayEvidence, outdoor: Bool = false) -> WorkoutSignal? {
+        e.workouts.first { $0.durationSeconds >= 20 * 60 && $0.kind != nil && (!outdoor || $0.hasRoute) }
     }
 
     public static func verdict(_ e: DayEvidence) -> DayVerdict {
@@ -142,7 +143,7 @@ public enum DayWorthiness {
         // or a ride round the neighbourhood is a day at home. On a work day (an hour or more
         // at a routine place that isn't home) it has to go as far as a day out, so a ride to
         // the office isn't an entry.
-        if let w = journalWorkout(e), w.hasRoute {
+        if let w = journalWorkout(e, outdoor: true) {
             let atWork = e.longStops.contains { $0.distance(to: home) > homeRadius && isRoutine($0) }
             if reach >= (atWork ? outing : awayMetres) { return .entry("\(w.name) workout") }
         }
