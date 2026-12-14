@@ -4,6 +4,8 @@ import JournalCore
 
 public enum EnrichmentKind: String, Codable, Sendable, CaseIterable {
     case weather, water, snow, placeName, summary, discovery
+    /// The avalanche forecast for a backcountry day.
+    case avalanche
     /// The mapped trail the day's track followed.
     case trail
 }

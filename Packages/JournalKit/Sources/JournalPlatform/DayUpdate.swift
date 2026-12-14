@@ -62,6 +62,7 @@ public struct DayUpdate: Equatable, Sendable {
         case .weather: "Checking the weather"
         case .water: "Reading the river gauge"
         case .snow: "Checking the snow report"
+        case .avalanche: "Reading the avalanche forecast"
         case .trail: "Matching the trail"
         case .placeName: "Naming the places"
         case .summary: "Writing the summary"

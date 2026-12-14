@@ -15,7 +15,8 @@ public extension JournalDay {
         let hasTrack = trackSummary == nil ? "no track" : "track"
         let parts: [String] = switch name {
         case EnrichmentKind.weather.rawValue: [place, over]
-        case EnrichmentKind.water.rawValue, EnrichmentKind.snow.rawValue: [place, activity.rawValue, over]
+        case EnrichmentKind.water.rawValue, EnrichmentKind.snow.rawValue, EnrichmentKind.avalanche.rawValue:
+            [place, activity.rawValue, over]
         case EnrichmentKind.discovery.rawValue: [place, activity.rawValue, hasTrack]
         case EnrichmentKind.trail.rawValue: [activity.rawValue, track]
         case "activity": [place, track, "\(sortedVisits.count) stops", over]
