@@ -56,7 +56,12 @@ public struct DraftBuilder {
             day.recordRun("activity")
         }
 
-        fillTrackFields(day)
+        // The activity's own stretch of the day: its numbers and place leave out whatever
+        // came after (the drive home, the shops), and the day is located where it happened.
+        let spans = ActivitySpan.intervals(kind: day.activity, workouts: workouts, track: day.trackSummary)
+        let activityPoints = spans.map { ActivitySpan.points(points, in: $0) }
+        if day.userLocation == nil, let first = activityPoints?.first { day.coordinate = first.coordinate }
+        fillTrackFields(day, spans: spans, points: activityPoints)
         fillWorkoutFields(day, workouts: workouts)
         day.clearDismissedFactValues()
         var values = day.fields
@@ -122,30 +127,47 @@ public struct DraftBuilder {
         day.fields = values
     }
 
-    func fillTrackFields(_ day: JournalDay) {
-        guard let t = day.trackSummary else { return }
+    /// Distance, climbing, runs etc. from the activity's span of the day (`spans`, with its
+    /// `points`), or from the whole day's track when nothing marks the span. The activity's
+    /// place is the stop at or nearest that span.
+    func fillTrackFields(_ day: JournalDay, spans: [DateInterval]?, points: [TrackPoint]?) {
+        // No fixes on this device (the Mac): the span's numbers can't be worked out here, and
+        // the whole day's would mix in the rest of the day, so only the place is filled.
+        let t: TrackSummary? = if let points, !points.isEmpty { TrackAnalysis.summarize(points) }
+            else if spans == nil { day.trackSummary } else { nil }
+        let visits = day.sortedVisits
+        let main: PlaceVisit? = if let user = day.userLocation { user }
+            else if let spans { ActivitySpan.placeIndex(stops: visits.map { ($0.arrival, $0.departure) }, spans: spans).map { visits[$0] } }
+            else { visits.max { ($0.duration ?? 0) < ($1.duration ?? 0) } }
         var values = day.fields
         for spec in ActivityCatalog.fields(for: day.activity) {
             let v: FieldValue? = switch spec.source {
-            case .trackDistance: t.distanceMetres > 0 ? .number(t.distanceMetres) : nil
-            case .elevationGain: t.elevationGainMetres > 0 ? .number(t.elevationGainMetres) : nil
-            case .highPoint: t.highPointMetres.map { .number($0) }
-            case .movingTime, .drivingTime: t.movingTimeSeconds > 0 ? .number(t.movingTimeSeconds) : nil
-            case .maxSpeed: t.maxSpeedMPS > 0 ? .number(t.maxSpeedMPS) : nil
-            case .averageSpeed: t.averageMovingSpeedMPS > 0 ? .number(t.averageMovingSpeedMPS) : nil
-            case .skiRuns: t.skiRuns > 0 ? .integer(t.skiRuns) : nil
-            case .skiVertical: t.skiVerticalMetres > 0 ? .number(t.skiVerticalMetres) : nil
-            case .tourLaps: t.tourLaps > 0 ? .integer(t.tourLaps) : nil
-            case .skinVertical: t.skinVerticalMetres > 0 ? .number(t.skinVerticalMetres) : nil
-            case .skinTime: t.skinSeconds > 0 ? .number(t.skinSeconds) : nil
-            case .tourDescent: t.tourDescentMetres > 0 ? .number(t.tourDescentMetres) : nil
-            case .placesVisited: day.sortedVisits.isEmpty ? nil : .text(day.sortedVisits.map(\.displayName).joined(separator: "\n"))
-            case .primaryPlace: day.sortedVisits.max { ($0.duration ?? 0) < ($1.duration ?? 0) }.flatMap { $0.name.map { .text($0) } }
+            case .trackDistance: t.flatMap { $0.distanceMetres > 0 ? .number($0.distanceMetres) : nil }
+            case .elevationGain: t.flatMap { $0.elevationGainMetres > 0 ? .number($0.elevationGainMetres) : nil }
+            case .highPoint: t?.highPointMetres.map { .number($0) }
+            case .movingTime, .drivingTime: t.flatMap { $0.movingTimeSeconds > 0 ? .number($0.movingTimeSeconds) : nil }
+            case .maxSpeed: t.flatMap { $0.maxSpeedMPS > 0 ? .number($0.maxSpeedMPS) : nil }
+            case .averageSpeed: t.flatMap { $0.averageMovingSpeedMPS > 0 ? .number($0.averageMovingSpeedMPS) : nil }
+            case .skiRuns: t.flatMap { $0.skiRuns > 0 ? .integer($0.skiRuns) : nil }
+            case .skiVertical: t.flatMap { $0.skiVerticalMetres > 0 ? .number($0.skiVerticalMetres) : nil }
+            case .tourLaps: t.flatMap { $0.tourLaps > 0 ? .integer($0.tourLaps) : nil }
+            case .skinVertical: t.flatMap { $0.skinVerticalMetres > 0 ? .number($0.skinVerticalMetres) : nil }
+            case .skinTime: t.flatMap { $0.skinSeconds > 0 ? .number($0.skinSeconds) : nil }
+            case .tourDescent: t.flatMap { $0.tourDescentMetres > 0 ? .number($0.tourDescentMetres) : nil }
+            case .placesVisited: visits.isEmpty ? nil : .text(visits.map(\.displayName).joined(separator: "\n"))
+            case .primaryPlace: main.flatMap { $0.name.map { .text($0) } }
             // The trail comes from the map once it's matched; the main place stands in until then.
-            case .trailName: values[spec.id] == nil ? day.sortedVisits.max { ($0.duration ?? 0) < ($1.duration ?? 0) }.flatMap { $0.name.map { .text($0) } } : nil
+            case .trailName: values[spec.id] == nil ? main.flatMap { $0.name.map { .text($0) } } : nil
             default: nil
             }
-            if let v { values.setAutomatically(spec.id, v) }
+            if let v {
+                values.setAutomatically(spec.id, v)
+            } else if spans != nil, [.primaryPlace, .trailName].contains(spec.source),
+                      case .text(let name)? = values[spec.id], visits.contains(where: { $0.name == name }), name != main?.name {
+                // A stop named here by an earlier draft that isn't where the activity was
+                // (the shops after skiing): the activity's own place, or nothing.
+                values.setAutomatically(spec.id, main?.name.map { .text($0) })
+            }
         }
         day.fields = values
     }

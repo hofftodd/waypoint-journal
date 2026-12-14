@@ -30,6 +30,16 @@ public struct WorkoutSignal: Codable, Hashable, Sendable {
     }
 
     public var durationSeconds: Double { end.timeIntervalSince(start) }
+
+    /// Whether this workout counts toward a day of `kind`. On a day that is a hike, a walk
+    /// counts too: a short flat walk doesn't make a day a hike, but once it is one, the watch
+    /// recorded it. Apple has no backcountry type, so a tour is logged as a hike (or a ski
+    /// workout): on a backcountry day those count.
+    public func counts(toward kind: ActivityKind) -> Bool {
+        self.kind == kind
+            || (kind == .hiking && self.kind == nil && name == "Walking")
+            || (kind == .backcountrySkiing && [.hiking, .skiing].contains(self.kind))
+    }
 }
 
 /// The day's workouts of one activity added together, for the activity's fields.
@@ -43,16 +53,10 @@ public struct WorkoutTotals: Hashable, Sendable {
     public var averageHeartRate: Double?
     public var maxHeartRate: Double?
 
-    /// Totals of the workouts whose type implies `kind`; nil when there are none. On a day
-    /// that is a hike, a walk counts too: a short flat walk doesn't make a day a hike, but
-    /// once it is one, the watch recorded it. Apple has no backcountry type, so a tour is
-    /// logged as a hike (or a ski workout): on a backcountry day those count.
+    /// Totals of the workouts that count toward `kind` (`WorkoutSignal.counts(toward:)`);
+    /// nil when there are none.
     public init?(_ workouts: [WorkoutSignal], kind: ActivityKind) {
-        let matching = workouts.filter {
-            $0.kind == kind
-                || (kind == .hiking && $0.kind == nil && $0.name == "Walking")
-                || (kind == .backcountrySkiing && [.hiking, .skiing].contains($0.kind))
-        }
+        let matching = workouts.filter { $0.counts(toward: kind) }
         guard !matching.isEmpty else { return nil }
         func sum(_ value: (WorkoutSignal) -> Double?) -> Double? {
             let values = matching.compactMap(value)
