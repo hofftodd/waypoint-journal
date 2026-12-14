@@ -113,6 +113,28 @@ struct TourAnalysisTests {
         #expect(s.tourLaps == 0)
     }
 
+    @Test func aSlowSwitchbackRoadAfterTheTourIsNotARun() throws {
+        // One lap, skis off at the car, then down a steep access road at 11 m/s (about 8%
+        // grade), under the 12 m/s highway cut.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 220, seconds: 25 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -220, seconds: 5 * 60, speed: 3, burst: 11), Stretch(metres: 0, seconds: 6 * 60, speed: 0),
+            Stretch(metres: -300, seconds: 360, speed: 11)]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .ski])
+        #expect(abs(s.tourDescentMetres - 220) < 25)
+    }
+
+    @Test func walkingDownToTheCouloirKeepsTheLap() throws {
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 300, seconds: 35 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -80, seconds: 15 * 60, speed: 0.5), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -220, seconds: 4 * 60, speed: 3, burst: 11)]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .ski])
+        #expect(s.tourLaps == 1)
+    }
+
     @Test func aLongRunoutIsStillARun() throws {
         // 200 m down over about 2 km.
         let s = TrackAnalysis.summarize(track([

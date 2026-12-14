@@ -196,11 +196,12 @@ public enum TrackAnalysis {
     ///    skin; a good skin track is 400–600 m/h, an old fixed-grip chair still 1,000 m/h or
     ///    more. A descent averaging 3 m/s, or holding 5 m/s for 30 s, and no more than 15 times
     ///    as long as it is deep (a long runout is 10, a road down a valley 30) is a ski run.
-    /// 4. Skins in a row and runs in a row (a regroup, lunch) within 2 hours of each other
-    ///    count as one climb or one descent; a lap is climbs followed by descents within 30
-    ///    minutes, or within 2 hours when the descent starts where the climb topped out
-    ///    (coffee at the summit lodge before skiing down). Legs that aren't part of a lap are
-    ///    dropped.
+    /// 4. Skins in a row within 2 hours of each other (lunch on the way up)
+    ///    count as one climb; runs within 30 minutes (a regroup) as one descent. A lap is a
+    ///    climb, then a run within 30 minutes, or within 2 hours when the run starts where the
+    ///    climb topped out (coffee at the summit lodge); walking down between them (to a
+    ///    couloir) doesn't break it. A descent holding 10 m/s for a minute is a drive, not a
+    ///    run. Legs that aren't part of a lap are dropped.
     static func tourLegs(_ points: [TrackPoint]) -> [TourLeg]? {
         let pts = points.filter { $0.altitude != nil }
         guard pts.count >= 10 else { return nil }
@@ -220,28 +221,35 @@ public enum TrackAnalysis {
                 let distance = pathLength(sub, from: first, to: last)
                 let top = windowMaxSpeed(sub, from: first, to: last)
                 let sustained = windowMaxSpeed(sub, from: first, to: last, window: 30)
+                // Driving: a minute at 10 m/s (a switchback access road is slow but steady).
+                let driving = windowMaxSpeed(sub, from: first, to: last, window: 60) > 10
                 let kind: TourLeg.Kind = cut.up
                     ? (vertical / duration < 0.25 && distance / duration < 2 ? .skin : .lift)
-                    : ((distance / duration >= 3 || sustained >= 5) && distance <= 15 * vertical ? .ski : .onFoot)
+                    : ((distance / duration >= 3 || sustained >= 5) && distance <= 15 * vertical && !driving ? .ski : .onFoot)
                 legs.append(TourLeg(kind: kind, start: sub[first].time, end: sub[last].time,
                                     startAltitude: altitude[first], endAltitude: altitude[last],
                                     distanceMetres: distance, maxSpeedMPS: top))
             }
         }
         // Runs of the same kind, close together, as blocks; a lap is a skin block, then a ski block.
+        // Climbs within 2 hours are one climb (lunch on the way up); runs within 30 minutes are
+        // one run (a regroup), so a drive later can't join the last run.
         var blocks: [[TourLeg]] = []
         for leg in legs {
-            if let last = blocks.last?.last, last.kind == leg.kind, leg.start.timeIntervalSince(last.end) <= 7200 {
+            let window: TimeInterval = leg.kind == .skin ? 7200 : 1800
+            if let last = blocks.last?.last, last.kind == leg.kind, leg.start.timeIntervalSince(last.end) <= window {
                 blocks[blocks.count - 1].append(leg)
             } else {
                 blocks.append([leg])
             }
         }
+        // A lap: a climb, then the next run, with only walking between (down to a couloir's
+        // entrance); the walking isn't kept.
         var kept: [TourLeg] = []
-        for (climb, run) in zip(blocks, blocks.dropFirst())
-        where climb[0].kind == .skin && run[0].kind == .ski
-            && isLap(top: climb[climb.count - 1], run: run[0]) {
-            kept += climb + run
+        for (i, climb) in blocks.enumerated() where climb[0].kind == .skin {
+            guard let j = blocks[(i + 1)...].firstIndex(where: { $0[0].kind != .onFoot }),
+                  blocks[j][0].kind == .ski, isLap(top: climb[climb.count - 1], run: blocks[j][0]) else { continue }
+            kept += climb + blocks[j]
         }
         return kept.isEmpty ? nil : kept
     }
