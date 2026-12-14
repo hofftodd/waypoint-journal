@@ -122,7 +122,7 @@ still gives that day's data.
 |---|---|
 | `weather` | WeatherKit, falling back to Open-Meteo |
 | `water`, `snow` | River gauges (USGS, New Zealand regional councils) and snow stations (SNOTEL, Open-Meteo), through a provider registry |
-| `avalanche` | A backcountry day's forecast from the avalanche center whose zone holds the day's point (avalanche.org's API, which every US center publishes to, past days included) |
+| `avalanche` | A backcountry day's forecast from the avalanche center whose zone holds the day's point, past days included: avalanche.org's API, which every US center publishes to, then Avalanche Canada's point lookup |
 | `placeName` | Reverse geocoding for a stop |
 | `trail` | Named paths along the track from OpenStreetMap, scored by `TrailMatcher` |
 | `summary` | Title, summary and writing prompts from the day's facts |

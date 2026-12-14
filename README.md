@@ -23,7 +23,8 @@ edges, and it changes often.
   - river flow, temperature and gauge height, from USGS and New Zealand's regional councils;
   - snow depth and new snow, from SNOTEL or Open-Meteo;
   - on a backcountry day, the avalanche forecast for the zone you toured in, from whichever
-    US avalanche center covers it (through avalanche.org);
+    US avalanche center covers it (through avalanche.org) or, in Canada, from Avalanche
+    Canada (which also carries the Parks Canada and Avalanche Québec forecasts);
   - the mapped trail your track followed, from OpenStreetMap;
   - background about the place, from reference pages, each fact with its source.
 - **Handles trips either way:** set one up ahead and its days appear as they happen, or tell
