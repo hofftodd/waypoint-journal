@@ -125,6 +125,14 @@ struct TourAnalysisTests {
         #expect(abs(s.tourDescentMetres - 220) < 25)
     }
 
+    @Test func aFastSkierOnASteepRunIsStillSkiing() throws {
+        // 12 m/s for 90 s down a steep bowl: 450 m down over about 1.1 km.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 450, seconds: 55 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -450, seconds: 90, speed: 12)]))
+        #expect(s.tourLaps == 1)
+    }
+
     @Test func walkingDownToTheCouloirKeepsTheLap() throws {
         let s = TrackAnalysis.summarize(track([
             Stretch(metres: 300, seconds: 35 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),

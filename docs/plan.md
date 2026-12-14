@@ -344,7 +344,8 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   walking pace (under 2 m/s) is a skin; a descent averaging 3 m/s or holding 5 m/s for 30 s,
   and no more than 15 times as long as it is deep, is a ski run (a long runout is 10, a
   road down a valley 30). Skins in a row within 2 hours are one climb, runs within 30 minutes one descent
-  (a descent holding 10 m/s for a minute is a drive, not a run), walking down between a
+  (a descent holding 10 m/s for a minute at a road's grade, under 12%, is a drive, not a
+  run), walking down between a
   climb and its run doesn't break the lap, and
   a climb followed within 30 minutes by a descent is a lap (within 2 hours when the run
   starts where the climb topped out: coffee at the summit lodge). Only the laps are kept in

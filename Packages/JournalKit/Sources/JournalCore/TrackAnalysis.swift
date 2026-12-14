@@ -200,8 +200,8 @@ public enum TrackAnalysis {
     ///    count as one climb; runs within 30 minutes (a regroup) as one descent. A lap is a
     ///    climb, then a run within 30 minutes, or within 2 hours when the run starts where the
     ///    climb topped out (coffee at the summit lodge); walking down between them (to a
-    ///    couloir) doesn't break it. A descent holding 10 m/s for a minute is a drive, not a
-    ///    run. Legs that aren't part of a lap are dropped.
+    ///    couloir) doesn't break it. A descent holding 10 m/s for a minute at a road's grade
+    ///    (under 12%) is a drive, not a run. Legs that aren't part of a lap are dropped.
     static func tourLegs(_ points: [TrackPoint]) -> [TourLeg]? {
         let pts = points.filter { $0.altitude != nil }
         guard pts.count >= 10 else { return nil }
@@ -221,8 +221,9 @@ public enum TrackAnalysis {
                 let distance = pathLength(sub, from: first, to: last)
                 let top = windowMaxSpeed(sub, from: first, to: last)
                 let sustained = windowMaxSpeed(sub, from: first, to: last, window: 30)
-                // Driving: a minute at 10 m/s (a switchback access road is slow but steady).
-                let driving = windowMaxSpeed(sub, from: first, to: last, window: 60) > 10
+                // Driving: a minute at 10 m/s or more on a road's grade (under 12%); a skier
+                // that fast is dropping far more steeply.
+                let driving = isDriving(sub, altitude: altitude, from: first, to: last)
                 let kind: TourLeg.Kind = cut.up
                     ? (vertical / duration < 0.25 && distance / duration < 2 ? .skin : .lift)
                     : ((distance / duration >= 3 || sustained >= 5) && distance <= 15 * vertical && !driving ? .ski : .onFoot)
@@ -252,6 +253,26 @@ public enum TrackAnalysis {
             kept += climb + blocks[j]
         }
         return kept.isEmpty ? nil : kept
+    }
+
+    /// Whether any minute between two indexes moves at 10 m/s or more at under a 12% grade.
+    private static func isDriving(_ pts: [TrackPoint], altitude: [Double], from: Int, to: Int) -> Bool {
+        guard to > from else { return false }
+        var cumulative = [0.0]
+        for i in (from + 1)...to {
+            let segment = TrackSegment(distance: pts[i - 1].coordinate.distance(to: pts[i].coordinate),
+                                       duration: pts[i].time.timeIntervalSince(pts[i - 1].time))
+            cumulative.append(cumulative.last! + (segment.isJump ? 0 : segment.distance))
+        }
+        var j = from
+        for i in from...to {
+            while j < to, pts[j].time.timeIntervalSince(pts[i].time) < 60 { j += 1 }
+            let dt = pts[j].time.timeIntervalSince(pts[i].time)
+            let distance = cumulative[j - from] - cumulative[i - from]
+            guard dt >= 60, distance > 0 else { continue }
+            if distance / dt >= 10, abs(altitude[j] - altitude[i]) / distance < 0.12 { return true }
+        }
+        return false
     }
 
     /// Whether a run follows a climb as one lap: within 30 minutes, or within 2 hours when it
