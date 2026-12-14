@@ -188,7 +188,7 @@ public enum TrackAnalysis {
     ///
     /// 1. The track is cut into pieces at gaps over 5 minutes, at stops of 4 minutes or more
     ///    (standing still, not creeping downhill), and wherever it moves at road speed (12 m/s
-    ///    held for a minute), so a drive never joins a run.
+    ///    held for a minute at under a 12% grade), so a drive never joins a run.
     /// 2. In each piece the altitude is averaged over 30 s and cut at turning points (10 m
     ///    hysteresis); legs under 50 m are folded into their neighbours, and the stops at each
     ///    end of a leg are trimmed off.
@@ -289,14 +289,16 @@ public enum TrackAnalysis {
     /// stop still read as moving), while the altitude stays
     /// within 15 m: creeping down the top of a run is still the run.
     private static func tourPieces(_ pts: [TrackPoint], moving: [Bool]) -> [Range<Int>] {
-        // Road speed: the minute centred on each point.
+        // Road speed: the minute centred on each point, at a road's grade (a fast skier is steeper).
         var road = [Bool](repeating: false, count: pts.count)
         var lo = 0, hi = 0
         for i in pts.indices {
             while lo < i, pts[i].time.timeIntervalSince(pts[lo].time) > 30 { lo += 1 }
             while hi < pts.count - 1, pts[hi + 1].time.timeIntervalSince(pts[i].time) <= 30 { hi += 1 }
             let dt = pts[hi].time.timeIntervalSince(pts[lo].time)
-            road[i] = dt >= 30 && pathLength(pts, from: lo, to: hi) / dt >= 12
+            let distance = pathLength(pts, from: lo, to: hi)
+            let drop = abs((pts[hi].altitude ?? 0) - (pts[lo].altitude ?? 0))
+            road[i] = dt >= 30 && distance / dt >= 12 && drop < 0.12 * distance
         }
         // Long stops: runs of not moving lasting 5 minutes or more.
         var stopped = [Bool](repeating: false, count: pts.count)
