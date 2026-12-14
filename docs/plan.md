@@ -335,31 +335,42 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   ascent at lift speed) → `TrackSummary`.
 - **Backcountry skiing** is its own activity, apart from alpine (`.skiing`, lifts). Apple
   has no backcountry workout type, so a tour arrives as a Hiking or Cross-country skiing
-  workout. `TrackAnalysis.tourLegs` averages the altitude over 30 s, cuts it at turning
-  points (10 m hysteresis), folds legs under 50 m into their neighbours (a dip on the skin
-  track stays part of the climb), and trims the stops at each end of a leg so transitions
-  count as neither. A climb slower than 0.25 m/s vertical (900 m/h) is a skin (faster is a
-  lift, even a slow fixed-grip chair); a descent averaging 3 m/s or holding 5 m/s for 30 s
-  is skiing (slower is on foot: a 10 s burst can be a jog or a GPS jump). A
-  skin followed by a ski descent is a lap. With at least one lap, a Hiking or ski workout
-  counts toward backcountry skiing instead (`ActivityInference`), the watch's numbers fill
-  its fields except distance (steps on skis), and laps, skin vertical and time, and vertical
-  skied come from the legs (`TrackSummary.tourLegs`). Cross-country skiing workouts map to
-  backcountry skiing directly, because that's how tours get logged.
+  workout. `TrackAnalysis.tourLegs` first cuts the track into pieces at gaps of 5 minutes,
+  stops of 4 minutes or more (standing still, not creeping downhill) and wherever it moves at road speed (12 m/s held for a minute), so the
+  drive down to town never joins a run. In each piece it averages the altitude over 30 s,
+  cuts it at turning points (10 m hysteresis), folds legs under 50 m into their neighbours
+  (a dip on the skin track stays part of the climb), and trims the stops at each end of a
+  leg so transitions count as neither. A climb slower than 0.25 m/s vertical (900 m/h) at
+  walking pace (under 2 m/s) is a skin; a descent averaging 3 m/s or holding 5 m/s for 30 s,
+  and no more than 15 times as long as it is deep, is a ski run (a long runout is 10, a
+  road down a valley 30). Skins in a row within 2 hours are one climb, runs within 30 minutes one descent
+  (a descent holding 10 m/s for a minute at a road's grade, under 12%, is a drive, not a
+  run), walking down between a
+  climb and its run doesn't break the lap, and
+  a climb followed within 30 minutes by a descent is a lap (within 2 hours when the run
+  starts where the climb topped out: coffee at the summit lodge). Only the laps are kept in
+  `TrackSummary.tourLegs`. With at least one lap, a Hiking or ski workout counts toward
+  backcountry skiing instead (`ActivityInference`), the watch's numbers fill its fields
+  except distance (steps on skis), and laps, skin vertical and time, and vertical skied come
+  from the legs. Cross-country skiing workouts map to backcountry skiing directly, because
+  that's how tours get logged. (Dec 13 2026: a tour, a drive to Bend and town errands once
+  read as 3 laps ending at 15:00, with the shops inside the tour.)
 - **Activity span** (`ActivitySpan`): a day's activity is the stretch its workouts cover
-  (those that count toward it), together with a tour's first climb to its last descent
-  (the watch started late or stopped early). The activity's track fields are worked out from the fixes inside that span, its
-  place (`primaryPlace`, the trail stand-in) is the stop overlapping or within an hour of it
-  (a named stop before an unnamed one),
-  and the day's location moves to where the span starts unless the user set it. So the
-  shops after a ski day don't become the ski area, and the drive home doesn't set the top
-  speed. Days with nothing marking the span use the whole day, as before.
+  (those that count toward it), together with its tour laps (the watch started late or
+  stopped early); tours more than an hour apart are separate spans. The activity's track
+  fields are worked out from the fixes inside the spans, its place (`primaryPlace`, the
+  trail stand-in) is the stop overlapping or within 20 minutes of them (a named stop before
+  an unnamed one; one the user entered first), and the day's location moves to where the
+  activity starts unless the user set it. So the shops after a ski day don't become the ski
+  area, and the drive home doesn't set the top speed. Days with nothing marking the span
+  use the whole day, as before.
   A ski day (alpine or backcountry, `ActivityKind.keepsToItsSpan`) is only its activity:
-  the spans are saved on its track summary (`activitySpans`), and the entry's stops
-  (`JournalDay.activityVisits`: the day line, map pins, reading view, Write's places, the
-  summary and research), photo suggestions and the map's line keep to the span and the hour
-  either side of it. Stops the user entered always stay, and the other stops stay on the day
-  for search. Other activities tell the whole day.
+  the spans are saved on its track summary (`activitySpans`; a device without the fixes
+  falls back to the synced tour legs), and the entry's stops (`JournalDay.activityVisits`:
+  the day line, map pins, reading view, Write's places, the summary and research), photo
+  suggestions and the map's line keep to the spans and 20 minutes either side. Stops the
+  user entered always stay, and the other stops stay on the day for search. Other
+  activities tell the whole day.
 - **Photo suggestions** (`JournalCore/PhotoRanking.swift` pure; Vision scoring in
   `JournalPlatform`): candidates carry time, location, aesthetics score, isUtility,
   face count, feature-print distance to neighbours. Drop utility shots and screenshots,

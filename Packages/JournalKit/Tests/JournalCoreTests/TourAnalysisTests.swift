@@ -61,6 +61,96 @@ struct TourAnalysisTests {
         #expect(s.skiRuns == 0)                     // skinning is far too slow to be a lift
     }
 
+    @Test func theDriveHomeAndTheShopsAreNotPartOfTheTour() throws {
+        // Dec 13 2026: two laps, back at the car, a drive down to town (fast, with slow
+        // bends), three hours at home, then errands driving around town, uphill at road speed.
+        let s = TrackAnalysis.summarize(track(tour + [
+            Stretch(metres: -120, seconds: 240, speed: 9),             // car park to the highway, slow
+            Stretch(metres: -700, seconds: 1500, speed: 16),           // down the highway
+            Stretch(metres: -60, seconds: 240, speed: 8),              // into town
+            Stretch(metres: 0, seconds: 3 * 3600, speed: 0),           // home
+            Stretch(metres: 124, seconds: 26 * 60, speed: 7.9),        // driving around town
+            Stretch(metres: 0, seconds: 17 * 60, speed: 0),            // the shops
+        ]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .ski, .skin, .ski])
+        #expect(s.tourLaps == 2)
+        #expect(abs(s.tourDescentMetres - 450) < 25)
+        let end = try #require(legs.last?.end)
+        let start = try #require(legs.first?.start)
+        #expect(end.timeIntervalSince(start) < 100 * 60)       // the tour, not the afternoon
+    }
+
+    @Test func lunchHalfwayUpIsStillOneClimb() throws {
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 150, seconds: 18 * 60, speed: 0.6), Stretch(metres: 0, seconds: 40 * 60, speed: 0),
+            Stretch(metres: 150, seconds: 18 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -300, seconds: 8 * 60, speed: 2.5, burst: 10)]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .skin, .ski])
+        #expect(s.tourLaps == 1)
+        #expect(abs(s.skinVerticalMetres - 300) < 25)
+    }
+
+    @Test func coffeeAtTheSummitLodgeIsStillOneLap() throws {
+        // Hike up 400 m, 50 minutes in the summit lodge, then ski down from the top.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 400, seconds: 50 * 60, speed: 0.5), Stretch(metres: 0, seconds: 50 * 60, speed: 0),
+            Stretch(metres: -400, seconds: 8 * 60, speed: 3, burst: 12)]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .ski])
+        #expect(s.tourLaps == 1)
+        // One span from the bottom to the bottom, lodge included.
+        let spans = try #require(ActivitySpan.intervals(kind: .backcountrySkiing, workouts: [], track: s))
+        #expect(spans.count == 1)
+    }
+
+    @Test func aRunFromSomewhereElseAfterALongBreakIsNotALap() {
+        // Climb 300 m, two hours later ski a run that starts 150 m lower.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 300, seconds: 40 * 60, speed: 0.5), Stretch(metres: -150, seconds: 90 * 60, speed: 0.2),
+            Stretch(metres: 0, seconds: 10 * 60, speed: 0), Stretch(metres: -150, seconds: 4 * 60, speed: 3, burst: 12)]))
+        #expect(s.tourLaps == 0)
+    }
+
+    @Test func aSlowSwitchbackRoadAfterTheTourIsNotARun() throws {
+        // One lap, skis off at the car, then down a steep access road at 11 m/s (about 8%
+        // grade), under the 12 m/s highway cut.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 220, seconds: 25 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -220, seconds: 5 * 60, speed: 3, burst: 11), Stretch(metres: 0, seconds: 6 * 60, speed: 0),
+            Stretch(metres: -300, seconds: 360, speed: 11)]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .ski])
+        #expect(abs(s.tourDescentMetres - 220) < 25)
+    }
+
+    @Test func aFastSkierOnASteepRunIsStillSkiing() throws {
+        // 12 m/s for 90 s down a steep bowl: 450 m down over about 1.1 km.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 450, seconds: 55 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -450, seconds: 90, speed: 12)]))
+        #expect(s.tourLaps == 1)
+    }
+
+    @Test func walkingDownToTheCouloirKeepsTheLap() throws {
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 300, seconds: 35 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -80, seconds: 15 * 60, speed: 0.5), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -220, seconds: 4 * 60, speed: 3, burst: 11)]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .ski])
+        #expect(s.tourLaps == 1)
+    }
+
+    @Test func aLongRunoutIsStillARun() throws {
+        // 200 m down over about 2 km.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 220, seconds: 25 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -200, seconds: 500, speed: 4)]))
+        #expect(s.tourLaps == 1)
+    }
+
     @Test func hikeUpAndWalkDownIsNotATour() {
         let s = TrackAnalysis.summarize(track([
             Stretch(metres: 300, seconds: 3000, speed: 1), Stretch(metres: 0, seconds: 300, speed: 0),
