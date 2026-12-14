@@ -118,6 +118,7 @@ public enum DayWriter {
         case .home: ["What was the best part of today?", "What's on your mind?"]
         case .fishing: ["What worked today, and what didn't?", "Which fish will you remember?"]
         case .skiing: ["What was the best run of the day?", "How was the snow?"]
+        case .backcountrySkiing: ["Which run was worth the climb?", "What did the snowpack tell you?"]
         case .hiking: ["What was the hardest part of the trail?", "What did you see from the top?"]
         case .biking: ["Where did you stop along the way?", "How did the legs feel?"]
         case .rafting: ["Which rapid will you remember?", "What was camp like tonight?"]

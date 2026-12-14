@@ -46,7 +46,7 @@ inches, miles, feet. Conversion helpers live in `JournalCore/Units.swift`.
 
 ```swift
 public struct Coordinate: Codable, Hashable, Sendable { latitude: Double; longitude: Double }
-public enum ActivityKind: String, Codable, CaseIterable, Sendable { case fishing, skiing, hiking, biking, rafting, camping, roadTrip, travel }  // .travel is the default
+public enum ActivityKind: String, Codable, CaseIterable, Sendable { case fishing, skiing, backcountrySkiing, hiking, biking, rafting, camping, roadTrip, travel }  // .travel is the default
 public enum FieldKind   // text, longText, number(UnitKind), integer, toggle, choice([String]), people, catches, waypoints([WaypointKind])
 public enum UnitKind    // temperature, flow, snowDepth, distance, elevation, duration, length, mass, speed, none
 public enum FieldSource // where the draft gets the value; .manual means the user fills it
@@ -333,6 +333,18 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
 - **Track analysis** (`JournalCore/TrackAnalysis.swift`): distance, elevation gain/loss,
   moving time, max speed, and ski runs (a descent of at least 50 m vertical following an
   ascent at lift speed) → `TrackSummary`.
+- **Backcountry skiing** is its own activity, apart from alpine (`.skiing`, lifts). Apple
+  has no backcountry workout type, so a tour arrives as a Hiking or Cross-country skiing
+  workout. `TrackAnalysis.tourLegs` averages the altitude over 30 s, cuts it at turning
+  points (10 m hysteresis), folds legs under 50 m into their neighbours (a dip on the skin
+  track stays part of the climb), and trims the stops at each end of a leg so transitions
+  count as neither. A climb slower than 0.4 m/s vertical is a skin (faster is a lift); a
+  descent averaging 2.5 m/s or reaching 6 m/s over 10 s is skiing (slower is on foot). A
+  skin followed by a ski descent is a lap. With at least one lap, a Hiking or ski workout
+  counts toward backcountry skiing instead (`ActivityInference`), the watch's numbers fill
+  its fields except distance (steps on skis), and laps, skin vertical and time, and vertical
+  skied come from the legs (`TrackSummary.tourLegs`). Cross-country skiing workouts map to
+  backcountry skiing directly, because that's how tours get logged.
 - **Photo suggestions** (`JournalCore/PhotoRanking.swift` pure; Vision scoring in
   `JournalPlatform`): candidates carry time, location, aesthetics score, isUtility,
   face count, feature-print distance to neighbours. Drop utility shots and screenshots,

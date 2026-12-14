@@ -19,7 +19,8 @@ public enum ActivityChooser {
     static let instructions = """
     You choose the main activity of a day in a travel journal from evidence about the day. \
     Choose "home" for an ordinary day near home and "travel" for a day away from home, when \
-    nothing points clearly to another activity. Base the reason only on \
+    nothing points clearly to another activity. Choose "backcountrySkiing" over "skiing" when \
+    the laps were skinned up rather than ridden up a lift. Base the reason only on \
     the evidence given.
     """
 
@@ -38,7 +39,7 @@ public enum ActivityChooser {
             lines.append("Movement: " + signals.motion.sorted { $0.value > $1.value }.map { "\($0.key.rawValue) \(Int($0.value / 60)) min" }.joined(separator: ", "))
         }
         if let t = signals.track {
-            lines.append("Track: \(Int(t.distanceMetres / 1000)) km, \(Int(t.elevationGainMetres)) m climbing, \(t.skiRuns) ski laps, average moving speed \(String(format: "%.1f", t.averageMovingSpeedMPS)) m/s")
+            lines.append("Track: \(Int(t.distanceMetres / 1000)) km, \(Int(t.elevationGainMetres)) m climbing, \(t.skiRuns) lift-served ski laps, \(t.tourLaps) skin-and-ski laps (\(Int(t.skinVerticalMetres)) m skinned), average moving speed \(String(format: "%.1f", t.averageMovingSpeedMPS)) m/s")
         }
         if !signals.photoLabels.isEmpty {
             lines.append("Photo contents: " + signals.photoLabels.sorted { $0.value > $1.value }.prefix(10).map(\.key).joined(separator: ", "))

@@ -30,6 +30,8 @@ public enum FieldSource: String, Codable, Hashable, Sendable {
     // pins dropped during the day; overnight stops proposed as campsites
     case waypoints, overnightStop
     case trackDistance, elevationGain, movingTime, highPoint, skiRuns, skiVertical, maxSpeed, averageSpeed, drivingTime
+    // a ski tour's laps (`TrackSummary.tourLegs`)
+    case tourLaps, skinVertical, skinTime, tourDescent
     // Apple Health workouts
     case averageHeartRate, activeEnergy
 }

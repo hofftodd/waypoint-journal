@@ -42,6 +42,7 @@ public enum ActivityPrompt {
         case .hiking: "did you go hiking"
         case .fishing: "did you go fishing"
         case .skiing: "did you go skiing"
+        case .backcountrySkiing: "did you go ski touring"
         case .biking: "did you go for a ride"
         case .rafting: "were you on the river"
         case .camping: "did you go camping"

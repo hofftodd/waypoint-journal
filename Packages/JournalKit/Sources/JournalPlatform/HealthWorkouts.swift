@@ -135,7 +135,10 @@ public enum HealthWorkouts {
         switch type {
         case .hiking, .walking: .hiking
         case .cycling, .handCycling: .biking
-        case .downhillSkiing, .snowboarding, .crossCountrySkiing, .snowSports: .skiing
+        case .downhillSkiing, .snowboarding, .snowSports: .skiing
+        // Apple has no backcountry type; tours are logged as cross-country skiing or hiking
+        // (a hike becomes a tour in `ActivityInference` when its track has ski laps).
+        case .crossCountrySkiing: .backcountrySkiing
         case .paddleSports, .rowing: .rafting
         case .fishing: .fishing
         default: nil
