@@ -33,6 +33,24 @@ public enum ActivitySpan {
         points.filter { p in spans.contains { $0.contains(p.time) } }
     }
 
+    /// How far from the spans something from `start` to `end` happened: 0 when it overlaps
+    /// them, otherwise the seconds to the nearest one; plus how many seconds overlap.
+    public static func distance(from start: Date, to end: Date, spans: [DateInterval]) -> (gap: TimeInterval, overlap: TimeInterval) {
+        let end = max(end, start)
+        var overlap = 0.0, gap = Double.infinity
+        for span in spans {
+            overlap += max(0, min(end, span.end).timeIntervalSince(max(start, span.start)))
+            gap = min(gap, max(0, start.timeIntervalSince(span.end), span.start.timeIntervalSince(end)))
+        }
+        return (gap, overlap)
+    }
+
+    /// Whether something from `start` to `end` belongs to the activity: during it, or within
+    /// `within` seconds (the car park before, the drive out after).
+    public static func isNear(_ start: Date, _ end: Date, spans: [DateInterval], within: TimeInterval = 3600) -> Bool {
+        distance(from: start, to: end, spans: spans).gap <= within
+    }
+
     /// Which of the day's stops names the activity's place, among those overlapping the spans
     /// or within `within` seconds of them (the trailhead before a hike, the car park after a
     /// tour): a stop with a name before one without, then the one overlapping most, then the
@@ -43,12 +61,7 @@ public enum ActivitySpan {
         var best: (index: Int, named: Bool, overlap: Double, gap: Double)?
         for (i, stop) in stops.enumerated() {
             guard let arrival = stop.arrival else { continue }
-            let departure = max(stop.departure ?? arrival, arrival)
-            var overlap = 0.0, gap = Double.infinity
-            for span in spans {
-                overlap += max(0, min(departure, span.end).timeIntervalSince(max(arrival, span.start)))
-                gap = min(gap, max(0, arrival.timeIntervalSince(span.end), span.start.timeIntervalSince(departure)))
-            }
+            let (gap, overlap) = distance(from: arrival, to: stop.departure ?? arrival, spans: spans)
             guard gap <= within else { continue }
             if let b = best, (b.named ? 1 : 0, b.overlap, -b.gap) >= (stop.named ? 1 : 0, overlap, -gap) { continue }
             best = (i, stop.named, overlap, gap)

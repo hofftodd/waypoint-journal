@@ -351,7 +351,7 @@ public enum TrackAnalysis {
     /// About 200 coordinates, evenly sampled by index, always including the first and last
     /// and both ends of every gap; plus where the gaps are, so the map leaves them open.
     /// A gap is 20 minutes and 500 m with nothing recorded in between.
-    static func simplifiedPath(_ points: [TrackPoint]) -> ([Coordinate], [Int]?) {
+    public static func simplifiedPath(_ points: [TrackPoint]) -> ([Coordinate], [Int]?) {
         let count = points.count
         guard count > 0 else { return ([], nil) }
         let gapStarts = (1..<max(count, 1)).filter { i in

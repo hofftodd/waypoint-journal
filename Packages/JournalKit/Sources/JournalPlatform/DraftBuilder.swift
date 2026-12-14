@@ -52,7 +52,11 @@ public struct DraftBuilder {
             if let choice = await ActivityChooser.choose(signals, using: IntelligenceSettings.load().modelChain(for: .activity)) {
                 day.suggestActivity(choice.kind, source: choice.decidedBy == "rules" ? .rules : .ai, reason: choice.reason)
             }
-            await suggestPhotos(photos, for: day, in: context)
+            let spans = ActivitySpan.intervals(kind: day.activity, workouts: workouts, track: day.trackSummary)
+            // A ski day's photos are from the mountain, not the shops afterwards.
+            let keep = day.activity.keepsToItsSpan ? spans : nil
+            await suggestPhotos(photos.filter { p in keep.map { ActivitySpan.isNear(p.takenAt, p.takenAt, spans: $0) } ?? true },
+                                for: day, in: context)
             day.recordRun("activity")
         }
 
@@ -61,6 +65,18 @@ public struct DraftBuilder {
         let spans = ActivitySpan.intervals(kind: day.activity, workouts: workouts, track: day.trackSummary)
         let activityPoints = spans.map { ActivitySpan.points(points, in: $0) }
         if day.userLocation == nil, let first = activityPoints?.first { day.coordinate = first.coordinate }
+        // A day that is only its activity (a ski day): the map's line, and the stops, photos
+        // and summary that go by `activitySpans`, are the activity's stretch alone. The
+        // summary's numbers stay the whole day's, so what the runs were based on doesn't move.
+        if points.count >= 10, var summary = day.trackSummary {
+            if day.activity.keepsToItsSpan, let spans, let activityPoints, activityPoints.count >= 2 {
+                summary.activitySpans = spans
+                (summary.simplifiedPath, summary.pathBreaks) = TrackAnalysis.simplifiedPath(activityPoints)
+            } else {
+                summary.activitySpans = nil
+            }
+            if summary != day.trackSummary { day.trackSummary = summary }
+        }
         fillTrackFields(day, spans: spans, points: activityPoints)
         fillWorkoutFields(day, workouts: workouts)
         day.clearDismissedFactValues()

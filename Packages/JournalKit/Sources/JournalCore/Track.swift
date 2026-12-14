@@ -43,6 +43,10 @@ public struct TrackSummary: Codable, Hashable, Sendable {
     /// skin-then-ski lap (`TrackAnalysis.tourLegs`); nil otherwise, and on summaries saved
     /// before it.
     public var tourLegs: [TourLeg]?
+    /// For an activity that keeps to its span (`ActivityKind.keepsToItsSpan`): the stretches
+    /// of the day this summary covers (`ActivitySpan`), so every device can leave out stops
+    /// and photos from the rest of the day. Nil for a whole day.
+    public var activitySpans: [DateInterval]?
 
     /// Skin climbs each followed by a descent on skis.
     public var tourLaps: Int {

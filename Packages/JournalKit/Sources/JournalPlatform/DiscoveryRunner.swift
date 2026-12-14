@@ -79,7 +79,7 @@ public struct DiscoveryRunner {
             .filter { $0.researchFills && day.fields[$0.id] == nil }
             .map { ($0.id, $0.label) })
         let context = DiscoveryContext(activity: day.activity, date: day.date, coordinate: coordinate,
-                                       placeNames: PlaceNames.places(day.sortedVisits.compactMap(\.name)),
+                                       placeNames: PlaceNames.places(day.activityVisits.compactMap(\.name)),
                                        features: features, unfilledFields: unfilled,
                                        lookingForCamps: Self.wantsCamps(day))
 

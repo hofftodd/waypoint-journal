@@ -353,8 +353,13 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   (a named stop before an unnamed one),
   and the day's location moves to where the span starts unless the user set it. So the
   shops after a ski day don't become the ski area, and the drive home doesn't set the top
-  speed. Days with nothing marking the span use the whole day, as before. The map still
-  shows the whole day's track.
+  speed. Days with nothing marking the span use the whole day, as before.
+  A ski day (alpine or backcountry, `ActivityKind.keepsToItsSpan`) is only its activity:
+  the spans are saved on its track summary (`activitySpans`), and the entry's stops
+  (`JournalDay.activityVisits`: the day line, map pins, reading view, Write's places, the
+  summary and research), photo suggestions and the map's line keep to the span and the hour
+  either side of it. Stops the user entered always stay, and the other stops stay on the day
+  for search. Other activities tell the whole day.
 - **Photo suggestions** (`JournalCore/PhotoRanking.swift` pure; Vision scoring in
   `JournalPlatform`): candidates carry time, location, aesthetics score, isUtility,
   face count, feature-print distance to neighbours. Drop utility shots and screenshots,

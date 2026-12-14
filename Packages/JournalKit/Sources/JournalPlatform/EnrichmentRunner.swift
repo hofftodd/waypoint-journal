@@ -351,7 +351,7 @@ public extension DayFacts {
         let night = day.overnight.flatMap { $0.confidence >= .described && !$0.waypoint.name.isEmpty
             ? "Stayed at \($0.waypoint.name)" : nil }
         self.init(date: day.date, activity: day.activity, tripPath: day.trip?.path.map(\.name) ?? [],
-                  places: PlaceNames.places(day.sortedVisits.compactMap(\.name)), weather: weather, fieldLines: lines, night: night,
+                  places: PlaceNames.places(day.activityVisits.compactMap(\.name)), weather: weather, fieldLines: lines, night: night,
                   facts: day.discoveredFacts.filter { $0.status == .accepted }.map { "\($0.label): \($0.value)" })
     }
 }

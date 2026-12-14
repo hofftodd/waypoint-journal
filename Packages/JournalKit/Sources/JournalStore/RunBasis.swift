@@ -20,7 +20,7 @@ public extension JournalDay {
         case EnrichmentKind.trail.rawValue: [activity.rawValue, track]
         case "activity": [place, track, "\(sortedVisits.count) stops", over]
         default:   // the summary: everything it writes from
-            [place, activity.rawValue, track, "\(sortedVisits.count) stops",
+            [place, activity.rawValue, track, "\(activityVisits.count) stops",
              overnight?.waypoint.name ?? "-", conditions.weather == nil ? "no weather" : "weather", trailName ?? "-", over]
         }
         return parts.joined(separator: " · ")
