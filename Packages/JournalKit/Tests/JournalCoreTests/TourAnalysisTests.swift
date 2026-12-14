@@ -92,6 +92,27 @@ struct TourAnalysisTests {
         #expect(abs(s.skinVerticalMetres - 300) < 25)
     }
 
+    @Test func coffeeAtTheSummitLodgeIsStillOneLap() throws {
+        // Hike up 400 m, 50 minutes in the summit lodge, then ski down from the top.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 400, seconds: 50 * 60, speed: 0.5), Stretch(metres: 0, seconds: 50 * 60, speed: 0),
+            Stretch(metres: -400, seconds: 8 * 60, speed: 3, burst: 12)]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .ski])
+        #expect(s.tourLaps == 1)
+        // One span from the bottom to the bottom, lodge included.
+        let spans = try #require(ActivitySpan.intervals(kind: .backcountrySkiing, workouts: [], track: s))
+        #expect(spans.count == 1)
+    }
+
+    @Test func aRunFromSomewhereElseAfterALongBreakIsNotALap() {
+        // Climb 300 m, two hours later ski a run that starts 150 m lower.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 300, seconds: 40 * 60, speed: 0.5), Stretch(metres: -150, seconds: 90 * 60, speed: 0.2),
+            Stretch(metres: 0, seconds: 10 * 60, speed: 0), Stretch(metres: -150, seconds: 4 * 60, speed: 3, burst: 12)]))
+        #expect(s.tourLaps == 0)
+    }
+
     @Test func aLongRunoutIsStillARun() throws {
         // 200 m down over about 2 km.
         let s = TrackAnalysis.summarize(track([

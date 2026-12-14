@@ -15,12 +15,17 @@ public enum ActivitySpan {
             .map { DateInterval(start: $0.start, end: $0.end) }
         if kind == .backcountrySkiing, let legs = track?.tourLegs {
             var tours: [DateInterval] = []
+            var previous: TourLeg?
             for leg in legs.sorted(by: { $0.start < $1.start }) where leg.end > leg.start {
-                if let last = tours.last, leg.start.timeIntervalSince(last.end) <= 3600 {
+                // A climb and the run off its top are one tour however long the break between
+                // (coffee at the summit lodge); otherwise legs over an hour apart are two tours.
+                let sameLap = previous.map { $0.kind == .skin && leg.kind == .ski && TrackAnalysis.isLap(top: $0, run: leg) } ?? false
+                if let last = tours.last, sameLap || leg.start.timeIntervalSince(last.end) <= 3600 {
                     tours[tours.count - 1] = DateInterval(start: last.start, end: max(last.end, leg.end))
                 } else {
                     tours.append(DateInterval(start: leg.start, end: leg.end))
                 }
+                previous = leg
             }
             spans += tours
         }

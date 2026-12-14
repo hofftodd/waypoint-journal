@@ -197,8 +197,10 @@ public enum TrackAnalysis {
     ///    more. A descent averaging 3 m/s, or holding 5 m/s for 30 s, and no more than 15 times
     ///    as long as it is deep (a long runout is 10, a road down a valley 30) is a ski run.
     /// 4. Skins in a row and runs in a row (a regroup, lunch) within 2 hours of each other
-    ///    count as one climb or one descent; a lap is climbs followed within 30 minutes by
-    ///    descents. Legs that aren't part of a lap are dropped.
+    ///    count as one climb or one descent; a lap is climbs followed by descents within 30
+    ///    minutes, or within 2 hours when the descent starts where the climb topped out
+    ///    (coffee at the summit lodge before skiing down). Legs that aren't part of a lap are
+    ///    dropped.
     static func tourLegs(_ points: [TrackPoint]) -> [TourLeg]? {
         let pts = points.filter { $0.altitude != nil }
         guard pts.count >= 10 else { return nil }
@@ -238,10 +240,18 @@ public enum TrackAnalysis {
         var kept: [TourLeg] = []
         for (climb, run) in zip(blocks, blocks.dropFirst())
         where climb[0].kind == .skin && run[0].kind == .ski
-            && run[0].start.timeIntervalSince(climb[climb.count - 1].end) <= 1800 {
+            && isLap(top: climb[climb.count - 1], run: run[0]) {
             kept += climb + run
         }
         return kept.isEmpty ? nil : kept
+    }
+
+    /// Whether a run follows a climb as one lap: within 30 minutes, or within 2 hours when it
+    /// starts within 30 m of where the climb ended (a long break at the top).
+    public static func isLap(top climb: TourLeg, run: TourLeg) -> Bool {
+        let gap = run.start.timeIntervalSince(climb.end)
+        guard gap >= 0 else { return false }
+        return gap <= 1800 || (gap <= 7200 && abs(run.startAltitude - climb.endAltitude) <= 30)
     }
 
     /// Index ranges of the stretches of track a tour can be in: split at gaps over 5 minutes,

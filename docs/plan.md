@@ -344,7 +344,8 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   walking pace (under 2 m/s) is a skin; a descent averaging 3 m/s or holding 5 m/s for 30 s,
   and no more than 15 times as long as it is deep, is a ski run (a long runout is 10, a
   road down a valley 30). Skins in a row and runs in a row within 2 hours are one climb or one descent, and
-  a climb followed within 30 minutes by a descent is a lap. Only the laps are kept in
+  a climb followed within 30 minutes by a descent is a lap (within 2 hours when the run
+  starts where the climb topped out: coffee at the summit lodge). Only the laps are kept in
   `TrackSummary.tourLegs`. With at least one lap, a Hiking or ski workout counts toward
   backcountry skiing instead (`ActivityInference`), the watch's numbers fill its fields
   except distance (steps on skis), and laps, skin vertical and time, and vertical skied come
