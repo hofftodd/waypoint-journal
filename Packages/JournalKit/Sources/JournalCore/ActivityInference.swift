@@ -36,8 +36,12 @@ public enum ActivityInference {
         }
 
         // Workouts: the user said what they were doing, so this outweighs everything else.
+        // Apple has no backcountry type, so a hike or ski workout whose track climbed on skins
+        // and skied down is a tour.
+        let touring = (s.track?.tourLaps ?? 0) > 0
         for w in s.workouts where w.durationSeconds >= 20 * 60 {
-            guard let kind = w.kind else { continue }
+            guard var kind = w.kind else { continue }
+            if touring, [.hiking, .skiing].contains(kind) { kind = .backcountrySkiing }
             var why = "\(w.name) workout, \(hours(w.durationSeconds))"
             if let d = w.distanceMetres, d > 0 { why += String(format: ", %.1f km", d / 1000) }
             add(kind, 4 + min(w.durationSeconds / 3600, 4) * 0.5, why)
@@ -54,6 +58,10 @@ public enum ActivityInference {
         // Track shape.
         if let t = s.track {
             if t.skiRuns >= 2 { add(.skiing, 2 + Double(min(t.skiRuns, 15)) * 0.2, "\(t.skiRuns) lift-and-run laps") }
+            if t.tourLaps > 0 {
+                add(.backcountrySkiing, 2.5 + Double(min(t.tourLaps, 6)) * 0.3,
+                    "\(t.tourLaps) skin-and-ski \(t.tourLaps == 1 ? "lap" : "laps"), \(Int(t.skinVerticalMetres)) m skinned")
+            }
             if t.elevationGainMetres >= 400, walking >= 3600 { add(.hiking, 1.5, "\(Int(t.elevationGainMetres)) m of climbing on foot") }
             if t.elevationGainMetres >= 300, cycling >= 3600 { add(.biking, 1, "\(Int(t.elevationGainMetres)) m of climbing on a bike") }
             // Steady 1–4 m/s with little climbing near a river: drifting downstream.
@@ -86,6 +94,7 @@ public enum ActivityInference {
         if let text = s.userText?.lowercased(), !text.isEmpty {
             let words: [(ActivityKind, [String])] = [
                 (.fishing, ["fish", "trout", "fly", "caught", "hatch"]), (.skiing, ["ski", "powder", "lift", "run"]),
+                (.backcountrySkiing, ["skin", "touring", "backcountry", "splitboard", "avalanche", "transition"]),
                 (.hiking, ["hike", "trail", "summit", "track"]), (.biking, ["bike", "ride", "cycled"]),
                 (.rafting, ["raft", "rapid", "paddle", "river trip"]), (.camping, ["camp", "tent", "campsite"]),
                 (.roadTrip, ["drove", "road trip", "drive"]),

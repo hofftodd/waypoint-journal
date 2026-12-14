@@ -60,7 +60,7 @@ public final class EnrichmentRunner {
         var kinds: [EnrichmentKind] = [.weather]
         switch day.activity {
         case .fishing, .rafting: kinds.append(.water)
-        case .skiing: kinds.append(.snow)
+        case .skiing, .backcountrySkiing: kinds.append(.snow)
         default: break
         }
         // The trail a hike or ride followed, once there's a track to match against the map.

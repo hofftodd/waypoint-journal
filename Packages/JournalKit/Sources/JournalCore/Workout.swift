@@ -45,9 +45,14 @@ public struct WorkoutTotals: Hashable, Sendable {
 
     /// Totals of the workouts whose type implies `kind`; nil when there are none. On a day
     /// that is a hike, a walk counts too: a short flat walk doesn't make a day a hike, but
-    /// once it is one, the watch recorded it.
+    /// once it is one, the watch recorded it. Apple has no backcountry type, so a tour is
+    /// logged as a hike (or a ski workout): on a backcountry day those count.
     public init?(_ workouts: [WorkoutSignal], kind: ActivityKind) {
-        let matching = workouts.filter { $0.kind == kind || (kind == .hiking && $0.kind == nil && $0.name == "Walking") }
+        let matching = workouts.filter {
+            $0.kind == kind
+                || (kind == .hiking && $0.kind == nil && $0.name == "Walking")
+                || (kind == .backcountrySkiing && [.hiking, .skiing].contains($0.kind))
+        }
         guard !matching.isEmpty else { return nil }
         func sum(_ value: (WorkoutSignal) -> Double?) -> Double? {
             let values = matching.compactMap(value)

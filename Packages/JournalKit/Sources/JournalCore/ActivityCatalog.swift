@@ -64,6 +64,29 @@ public enum ActivityCatalog {
                 FieldSpec("skiing.favoriteRun", "Best run", .text, section: "Skiing"),
                 FieldSpec("skiing.gear", "Skis or board", .text, section: "Skiing"),
             ]
+        case .backcountrySkiing:
+            return [
+                FieldSpec("backcountrySkiing.area", "Area", .text, source: .primaryPlace, section: "Tour", placeholder: "e.g. Tumalo Mountain"),
+                FieldSpec("backcountrySkiing.route", "Route", .text, section: "Tour", placeholder: "e.g. up the skin track, down the NE bowl"),
+                FieldSpec("backcountrySkiing.laps", "Laps", .integer, source: .tourLaps, section: "Tour"),
+                FieldSpec("backcountrySkiing.skinVertical", "Skinned", .number(.elevation), source: .skinVertical, section: "Tour"),
+                FieldSpec("backcountrySkiing.skinTime", "Time skinning", .number(.duration), source: .skinTime, section: "Tour"),
+                FieldSpec("backcountrySkiing.descent", "Skied", .number(.elevation), source: .tourDescent, section: "Tour"),
+                FieldSpec("backcountrySkiing.highPoint", "High point", .number(.elevation), source: .highPoint, section: "Tour"),
+                FieldSpec("backcountrySkiing.distance", "Distance", .number(.distance), source: .trackDistance, section: "Tour"),
+                FieldSpec("backcountrySkiing.maxSpeed", "Top speed", .number(.speed), source: .maxSpeed, section: "Tour"),
+                FieldSpec("backcountrySkiing.heartRate", "Average heart rate (bpm)", .integer, source: .averageHeartRate, section: "Tour"),
+                FieldSpec("backcountrySkiing.energy", "Active energy (kcal)", .integer, source: .activeEnergy, section: "Tour"),
+                FieldSpec("backcountrySkiing.newSnow", "New snow (24 h)", .number(.snowDepth), source: .newSnow24h, section: "Snow"),
+                FieldSpec("backcountrySkiing.snowDepth", "Snow depth", .number(.snowDepth), source: .snowDepth, section: "Snow"),
+                FieldSpec("backcountrySkiing.snowStation", "Snow station", .text, source: .snowStation, section: "Snow"),
+                FieldSpec("backcountrySkiing.conditions", "Conditions", .choice(["Powder", "Wind-affected", "Crust", "Corn", "Mank", "Ice"]), section: "Snow"),
+                FieldSpec("backcountrySkiing.aspects", "Aspects skied", .text, section: "Snow", placeholder: "e.g. N, NE"),
+                FieldSpec("backcountrySkiing.avalancheDanger", "Avalanche danger", .choice(["Low", "Moderate", "Considerable", "High", "Extreme"]), section: "Avalanche"),
+                FieldSpec("backcountrySkiing.avalancheProblems", "Avalanche problems", .text, section: "Avalanche", placeholder: "e.g. wind slab on N–E aspects"),
+                FieldSpec("backcountrySkiing.observations", "Observations", .longText, section: "Avalanche", placeholder: "Whumpfs, cracking, recent slides, pit results"),
+                FieldSpec("backcountrySkiing.gear", "Skis or splitboard", .text, section: "Tour"),
+            ]
         case .hiking:
             return [
                 FieldSpec("hiking.trail", "Trail", .text, source: .trailName, section: "Trail"),

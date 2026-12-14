@@ -39,6 +39,22 @@ public struct TrackSummary: Codable, Hashable, Sendable {
     /// workouts, or the phone off). The map doesn't draw a line across them. Optional so
     /// summaries saved before it still decode.
     public var pathBreaks: [Int]?
+    /// A ski tour's climbs and descents in order, when the track has at least one
+    /// skin-then-ski lap (`TrackAnalysis.tourLegs`); nil otherwise, and on summaries saved
+    /// before it.
+    public var tourLegs: [TourLeg]?
+
+    /// Skin climbs each followed by a descent on skis.
+    public var tourLaps: Int {
+        guard let legs = tourLegs else { return 0 }
+        return zip(legs, legs.dropFirst()).filter { $0.kind == .skin && $1.kind == .ski }.count
+    }
+    /// Vertical climbed on skins.
+    public var skinVerticalMetres: Double { tourLegs?.filter { $0.kind == .skin }.map(\.verticalMetres).reduce(0, +) ?? 0 }
+    /// Time spent climbing on skins, transitions left out.
+    public var skinSeconds: Double { tourLegs?.filter { $0.kind == .skin }.map(\.durationSeconds).reduce(0, +) ?? 0 }
+    /// Vertical skied down.
+    public var tourDescentMetres: Double { tourLegs?.filter { $0.kind == .ski }.map(\.verticalMetres).reduce(0, +) ?? 0 }
 
     /// The path in drawable pieces.
     public var pathPieces: [[Coordinate]] {
@@ -47,4 +63,40 @@ public struct TrackSummary: Codable, Hashable, Sendable {
     }
 
     public init() {}
+}
+
+/// One climb or descent of a ski tour, from where moving starts to where it stops, so the
+/// transitions at the top and bottom belong to neither.
+public struct TourLeg: Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        /// Climbing slower than a lift: skinning or bootpacking.
+        case skin
+        /// Climbing at lift speed.
+        case lift
+        /// Descending at ski speed.
+        case ski
+        /// Descending at walking pace.
+        case onFoot
+    }
+
+    public var kind: Kind
+    public var start: Date
+    public var end: Date
+    public var startAltitude: Double
+    public var endAltitude: Double
+    public var distanceMetres: Double
+    /// Fastest 10 s of the leg.
+    public var maxSpeedMPS: Double
+
+    public init(kind: Kind, start: Date, end: Date, startAltitude: Double, endAltitude: Double,
+                distanceMetres: Double, maxSpeedMPS: Double) {
+        self.kind = kind; self.start = start; self.end = end
+        self.startAltitude = startAltitude; self.endAltitude = endAltitude
+        self.distanceMetres = distanceMetres; self.maxSpeedMPS = maxSpeedMPS
+    }
+
+    public var verticalMetres: Double { abs(endAltitude - startAltitude) }
+    public var durationSeconds: Double { end.timeIntervalSince(start) }
+    /// Vertical metres an hour.
+    public var verticalRatePerHour: Double { durationSeconds > 0 ? verticalMetres / durationSeconds * 3600 : 0 }
 }

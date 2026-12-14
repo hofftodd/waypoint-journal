@@ -109,7 +109,8 @@ public struct DraftBuilder {
         var values = day.fields
         for spec in ActivityCatalog.fields(for: day.activity) {
             let v: FieldValue? = switch spec.source {
-            case .trackDistance: totals.distanceMetres.map { .number($0) }
+            // On skis the watch counts steps, so the GPS distance stands.
+            case .trackDistance: day.activity == .backcountrySkiing ? nil : totals.distanceMetres.map { .number($0) }
             case .elevationGain: totals.elevationGainMetres.map { .number($0) }
             case .movingTime: totals.durationSeconds > 0 ? .number(totals.durationSeconds) : nil
             case .averageHeartRate: totals.averageHeartRate.map { .integer(Int($0.rounded())) }
@@ -134,6 +135,10 @@ public struct DraftBuilder {
             case .averageSpeed: t.averageMovingSpeedMPS > 0 ? .number(t.averageMovingSpeedMPS) : nil
             case .skiRuns: t.skiRuns > 0 ? .integer(t.skiRuns) : nil
             case .skiVertical: t.skiVerticalMetres > 0 ? .number(t.skiVerticalMetres) : nil
+            case .tourLaps: t.tourLaps > 0 ? .integer(t.tourLaps) : nil
+            case .skinVertical: t.skinVerticalMetres > 0 ? .number(t.skinVerticalMetres) : nil
+            case .skinTime: t.skinSeconds > 0 ? .number(t.skinSeconds) : nil
+            case .tourDescent: t.tourDescentMetres > 0 ? .number(t.tourDescentMetres) : nil
             case .placesVisited: day.sortedVisits.isEmpty ? nil : .text(day.sortedVisits.map(\.displayName).joined(separator: "\n"))
             case .primaryPlace: day.sortedVisits.max { ($0.duration ?? 0) < ($1.duration ?? 0) }.flatMap { $0.name.map { .text($0) } }
             // The trail comes from the map once it's matched; the main place stands in until then.

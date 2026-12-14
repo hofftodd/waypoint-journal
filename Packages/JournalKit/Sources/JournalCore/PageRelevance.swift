@@ -71,7 +71,7 @@ public enum PageRelevance {
         let kinds: [String] = switch activity {
         case .fishing, .rafting: ["waterway="]
         case .hiking, .biking, .camping: ["natural=peak", "tourism=camp", "tourism=alpine_hut", "tourism=wilderness_hut", "waterway="]
-        case .skiing: ["natural=peak"]
+        case .skiing, .backcountrySkiing: ["natural=peak"]
         case .roadTrip, .travel, .home: ["place="]
         }
         func rank(_ f: NearbyFeature) -> Int { kinds.firstIndex { f.kind.hasPrefix($0) } ?? kinds.count }

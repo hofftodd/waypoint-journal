@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case home, fishing, skiing, hiking, biking, rafting, camping, roadTrip, travel
+    case home, fishing, skiing, backcountrySkiing, hiking, biking, rafting, camping, roadTrip, travel
 
     public var id: String { rawValue }
 
@@ -12,7 +12,8 @@ public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable 
         switch self {
         case .home: "Home"
         case .fishing: "Fishing"
-        case .skiing: "Skiing"
+        case .skiing: "Alpine skiing"
+        case .backcountrySkiing: "Backcountry skiing"
         case .hiking: "Hiking"
         case .biking: "Bike trip"
         case .rafting: "Rafting"
@@ -28,6 +29,7 @@ public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .home: "house"
         case .fishing: "fish"
         case .skiing: "figure.skiing.downhill"
+        case .backcountrySkiing: "figure.skiing.crosscountry"
         case .hiking: "figure.hiking"
         case .biking: "bicycle"
         case .rafting: "figure.water.fitness"

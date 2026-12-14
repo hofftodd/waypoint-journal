@@ -75,6 +75,7 @@ public enum TrackAnalysis {
             summary.skiRuns = runs
             summary.skiVerticalMetres = vertical
         }
+        summary.tourLegs = tourLegs(kept)
         return summary
     }
 
@@ -177,6 +178,152 @@ public enum TrackAnalysis {
             vertical += descent.vertical
         }
         return (runs, vertical)
+    }
+
+    // MARK: Ski touring
+
+    /// A ski tour's climbs and descents (docs/plan.md, Backcountry skiing), or nil unless at
+    /// least one skin climb is followed by a ski descent. The altitude is averaged over 30 s
+    /// and cut at turning points (10 m hysteresis); legs under 50 m are folded into their
+    /// neighbours, and the stops at each end of a leg (transitions) are trimmed off. Then a
+    /// climb slower than 0.4 m/s vertical is skinning, faster is a lift; a descent averaging
+    /// 2.5 m/s or touching 6 m/s for 10 s is skiing, slower is on foot.
+    static func tourLegs(_ points: [TrackPoint]) -> [TourLeg]? {
+        let pts = points.filter { $0.altitude != nil }
+        guard pts.count >= 10 else { return nil }
+        let altitude = timeAveragedAltitude(pts, window: 30)
+        let moving = movingFlags(pts)
+        var legs: [TourLeg] = []
+        for cut in foldSmallLegs(turningLegs(altitude), altitude: altitude, minimum: 50) {
+            var first = cut.from, last = cut.to
+            while first < last, !moving[first] { first += 1 }
+            while last > first, !moving[last] { last -= 1 }
+            let duration = pts[last].time.timeIntervalSince(pts[first].time)
+            guard duration > 0 else { continue }
+            let vertical = abs(altitude[last] - altitude[first])
+            let distance = pathLength(pts, from: first, to: last)
+            let top = windowMaxSpeed(pts, from: first, to: last)
+            let kind: TourLeg.Kind = cut.up
+                ? (vertical / duration < 0.4 ? .skin : .lift)
+                : (distance / duration >= 2.5 || top >= 6 ? .ski : .onFoot)
+            legs.append(TourLeg(kind: kind, start: pts[first].time, end: pts[last].time,
+                                startAltitude: altitude[first], endAltitude: altitude[last],
+                                distanceMetres: distance, maxSpeedMPS: top))
+        }
+        let laps = zip(legs, legs.dropFirst()).contains { $0.kind == .skin && $1.kind == .ski }
+        return laps ? legs : nil
+    }
+
+    /// Altitude averaged over a window centred on each point (`window` seconds wide).
+    private static func timeAveragedAltitude(_ pts: [TrackPoint], window: Double) -> [Double] {
+        var out: [Double] = [], lo = 0, hi = 0, sum = 0.0
+        for p in pts {
+            while hi < pts.count, pts[hi].time.timeIntervalSince(p.time) <= window / 2 {
+                sum += pts[hi].altitude!; hi += 1
+            }
+            while p.time.timeIntervalSince(pts[lo].time) > window / 2 {
+                sum -= pts[lo].altitude!; lo += 1
+            }
+            out.append(sum / Double(hi - lo))
+        }
+        return out
+    }
+
+    /// Whether each point is on the move: at least 0.3 m/s between the points 15 s either side
+    /// of it (or its neighbours, when fixes are further apart).
+    private static func movingFlags(_ pts: [TrackPoint]) -> [Bool] {
+        var flags: [Bool] = [], lo = 0, hi = 0
+        for i in pts.indices {
+            while lo < i - 1, pts[i].time.timeIntervalSince(pts[lo + 1].time) >= 15 { lo += 1 }
+            hi = max(hi, min(i + 1, pts.count - 1))
+            while hi < pts.count - 1, pts[hi + 1].time.timeIntervalSince(pts[i].time) <= 15 { hi += 1 }
+            let a = min(lo, i), b = hi
+            let dt = pts[b].time.timeIntervalSince(pts[a].time)
+            flags.append(dt > 0 && pts[a].coordinate.distance(to: pts[b].coordinate) / dt >= 0.3)
+        }
+        return flags
+    }
+
+    /// Alternating climbs and descents between turning points (10 m hysteresis), as indexes.
+    private static func turningLegs(_ altitude: [Double]) -> [(up: Bool, from: Int, to: Int)] {
+        var legs: [(up: Bool, from: Int, to: Int)] = []
+        var up: Bool?
+        var start = 0, turn = 0, low = 0, high = 0
+        for i in altitude.indices.dropFirst() {
+            let a = altitude[i]
+            guard let going = up else {
+                if a < altitude[low] { low = i }
+                if a > altitude[high] { high = i }
+                if a - altitude[low] > 10 { up = true; start = low; turn = i }
+                else if altitude[high] - a > 10 { up = false; start = high; turn = i }
+                continue
+            }
+            if going ? a > altitude[turn] : a < altitude[turn] {
+                turn = i
+            } else if abs(altitude[turn] - a) > 10 {
+                legs.append((going, start, turn))
+                up = !going; start = turn; turn = i
+            }
+        }
+        if let up { legs.append((up, start, turn)) }
+        return legs
+    }
+
+    /// Folds each leg of less than `minimum` vertical, with the leg after it, into the leg
+    /// before it (a dip on the skin track stays part of the climb); then moves every boundary
+    /// to the true high or low point.
+    private static func foldSmallLegs(_ raw: [(up: Bool, from: Int, to: Int)], altitude: [Double],
+                                      minimum: Double) -> [(up: Bool, from: Int, to: Int)] {
+        var legs = raw
+        while legs.count > 1, let k = legs.indices.min(by: {
+            abs(altitude[legs[$0].to] - altitude[legs[$0].from]) < abs(altitude[legs[$1].to] - altitude[legs[$1].from])
+        }), abs(altitude[legs[k].to] - altitude[legs[k].from]) < minimum {
+            if k == 0 {
+                legs[1].from = legs[0].from; legs.remove(at: 0)
+            } else if k == legs.count - 1 {
+                legs[k - 1].to = legs[k].to; legs.remove(at: k)
+            } else {
+                legs[k - 1].to = legs[k + 1].to; legs.removeSubrange(k...(k + 1))
+            }
+        }
+        if legs.count == 1, abs(altitude[legs[0].to] - altitude[legs[0].from]) < minimum { return [] }
+        for k in legs.indices {
+            if k > 0 { legs[k].from = legs[k - 1].to }
+            let range = legs[k].from...legs[k].to
+            let end = legs[k].up ? range.max { altitude[$0] < altitude[$1] } : range.min { altitude[$0] < altitude[$1] }
+            legs[k].to = end ?? legs[k].to
+        }
+        return legs
+    }
+
+    /// Distance between two indexes, leaving out GPS jumps.
+    private static func pathLength(_ pts: [TrackPoint], from: Int, to: Int) -> Double {
+        guard to > from else { return 0 }
+        var total = 0.0
+        for i in (from + 1)...to {
+            let segment = TrackSegment(distance: pts[i - 1].coordinate.distance(to: pts[i].coordinate),
+                                       duration: pts[i].time.timeIntervalSince(pts[i - 1].time))
+            if !segment.isJump { total += segment.distance }
+        }
+        return total
+    }
+
+    /// Fastest average speed over any 10 s stretch between two indexes.
+    private static func windowMaxSpeed(_ pts: [TrackPoint], from: Int, to: Int) -> Double {
+        guard to > from else { return 0 }
+        var cumulative = [0.0]
+        for i in (from + 1)...to {
+            let segment = TrackSegment(distance: pts[i - 1].coordinate.distance(to: pts[i].coordinate),
+                                       duration: pts[i].time.timeIntervalSince(pts[i - 1].time))
+            cumulative.append(cumulative.last! + (segment.isJump ? 0 : segment.distance))
+        }
+        var best = 0.0, j = from
+        for i in from...to {
+            while j < to, pts[j].time.timeIntervalSince(pts[i].time) < 10 { j += 1 }
+            let dt = pts[j].time.timeIntervalSince(pts[i].time)
+            if dt >= 10 { best = max(best, (cumulative[j - from] - cumulative[i - from]) / dt) }
+        }
+        return best
     }
 
     /// Highest speed over a window of consecutive segments covering at least 10 s;
