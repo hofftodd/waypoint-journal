@@ -335,15 +335,15 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   ascent at lift speed) → `TrackSummary`.
 - **Backcountry skiing** is its own activity, apart from alpine (`.skiing`, lifts). Apple
   has no backcountry workout type, so a tour arrives as a Hiking or Cross-country skiing
-  workout. `TrackAnalysis.tourLegs` first cuts the track into pieces at gaps and stops of
-  5 minutes or more and wherever it moves at road speed (12 m/s held for a minute), so the
+  workout. `TrackAnalysis.tourLegs` first cuts the track into pieces at gaps of 5 minutes,
+  stops of 4 minutes or more (standing still, not creeping downhill) and wherever it moves at road speed (12 m/s held for a minute), so the
   drive down to town never joins a run. In each piece it averages the altitude over 30 s,
   cuts it at turning points (10 m hysteresis), folds legs under 50 m into their neighbours
   (a dip on the skin track stays part of the climb), and trims the stops at each end of a
   leg so transitions count as neither. A climb slower than 0.25 m/s vertical (900 m/h) at
   walking pace (under 2 m/s) is a skin; a descent averaging 3 m/s or holding 5 m/s for 30 s,
-  and no more than 8 times as long as it is deep, is a ski run (a road down a valley is
-  30). Skins in a row and runs in a row within 30 minutes are one climb or one descent, and
+  and no more than 15 times as long as it is deep, is a ski run (a long runout is 10, a
+  road down a valley 30). Skins in a row and runs in a row within 2 hours are one climb or one descent, and
   a climb followed within 30 minutes by a descent is a lap. Only the laps are kept in
   `TrackSummary.tourLegs`. With at least one lap, a Hiking or ski workout counts toward
   backcountry skiing instead (`ActivityInference`), the watch's numbers fill its fields

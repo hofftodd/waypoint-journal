@@ -14,13 +14,15 @@ public enum ActivitySpan {
         var spans = workouts.filter { $0.counts(toward: kind) && $0.end > $0.start }
             .map { DateInterval(start: $0.start, end: $0.end) }
         if kind == .backcountrySkiing, let legs = track?.tourLegs {
+            var tours: [DateInterval] = []
             for leg in legs.sorted(by: { $0.start < $1.start }) where leg.end > leg.start {
-                if let last = spans.last, leg.start.timeIntervalSince(last.end) <= 3600, leg.start >= last.start {
-                    spans[spans.count - 1] = DateInterval(start: last.start, end: max(last.end, leg.end))
+                if let last = tours.last, leg.start.timeIntervalSince(last.end) <= 3600 {
+                    tours[tours.count - 1] = DateInterval(start: last.start, end: max(last.end, leg.end))
                 } else {
-                    spans.append(DateInterval(start: leg.start, end: leg.end))
+                    tours.append(DateInterval(start: leg.start, end: leg.end))
                 }
             }
+            spans += tours
         }
         guard !spans.isEmpty else { return nil }
         var merged: [DateInterval] = []

@@ -81,6 +81,25 @@ struct TourAnalysisTests {
         #expect(end.timeIntervalSince(start) < 100 * 60)       // the tour, not the afternoon
     }
 
+    @Test func lunchHalfwayUpIsStillOneClimb() throws {
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 150, seconds: 18 * 60, speed: 0.6), Stretch(metres: 0, seconds: 40 * 60, speed: 0),
+            Stretch(metres: 150, seconds: 18 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -300, seconds: 8 * 60, speed: 2.5, burst: 10)]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .skin, .ski])
+        #expect(s.tourLaps == 1)
+        #expect(abs(s.skinVerticalMetres - 300) < 25)
+    }
+
+    @Test func aLongRunoutIsStillARun() throws {
+        // 200 m down over about 2 km.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 220, seconds: 25 * 60, speed: 0.6), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -200, seconds: 500, speed: 4)]))
+        #expect(s.tourLaps == 1)
+    }
+
     @Test func hikeUpAndWalkDownIsNotATour() {
         let s = TrackAnalysis.summarize(track([
             Stretch(metres: 300, seconds: 3000, speed: 1), Stretch(metres: 0, seconds: 300, speed: 0),

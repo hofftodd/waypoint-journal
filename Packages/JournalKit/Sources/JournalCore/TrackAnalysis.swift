@@ -186,19 +186,19 @@ public enum TrackAnalysis {
     /// unless at least one skin climb is followed by a ski descent. Only the laps are kept:
     /// the drive down to town and the errands after it are not part of the tour.
     ///
-    /// 1. The track is cut into pieces at gaps over 5 minutes, at stops of 5 minutes or more,
-    ///    and wherever it moves at road speed (12 m/s held for a minute), so a drive never
-    ///    joins a run.
+    /// 1. The track is cut into pieces at gaps over 5 minutes, at stops of 4 minutes or more
+    ///    (standing still, not creeping downhill), and wherever it moves at road speed (12 m/s
+    ///    held for a minute), so a drive never joins a run.
     /// 2. In each piece the altitude is averaged over 30 s and cut at turning points (10 m
     ///    hysteresis); legs under 50 m are folded into their neighbours, and the stops at each
     ///    end of a leg are trimmed off.
     /// 3. A climb slower than 0.25 m/s vertical (900 m/h) at walking pace (under 2 m/s) is a
     ///    skin; a good skin track is 400–600 m/h, an old fixed-grip chair still 1,000 m/h or
-    ///    more. A descent averaging 3 m/s, or holding 5 m/s for 30 s, and no more than 8 times
-    ///    as long as it is deep (a road down a valley is 30) is a ski run.
-    /// 4. Skins in a row and runs in a row (a regroup, a second transition) within 30 minutes
-    ///    of each other count as one climb or one descent; a lap is climbs followed within
-    ///    30 minutes by descents. Legs that aren't part of a lap are dropped.
+    ///    more. A descent averaging 3 m/s, or holding 5 m/s for 30 s, and no more than 15 times
+    ///    as long as it is deep (a long runout is 10, a road down a valley 30) is a ski run.
+    /// 4. Skins in a row and runs in a row (a regroup, lunch) within 2 hours of each other
+    ///    count as one climb or one descent; a lap is climbs followed within 30 minutes by
+    ///    descents. Legs that aren't part of a lap are dropped.
     static func tourLegs(_ points: [TrackPoint]) -> [TourLeg]? {
         let pts = points.filter { $0.altitude != nil }
         guard pts.count >= 10 else { return nil }
@@ -220,7 +220,7 @@ public enum TrackAnalysis {
                 let sustained = windowMaxSpeed(sub, from: first, to: last, window: 30)
                 let kind: TourLeg.Kind = cut.up
                     ? (vertical / duration < 0.25 && distance / duration < 2 ? .skin : .lift)
-                    : ((distance / duration >= 3 || sustained >= 5) && distance <= 8 * vertical ? .ski : .onFoot)
+                    : ((distance / duration >= 3 || sustained >= 5) && distance <= 15 * vertical ? .ski : .onFoot)
                 legs.append(TourLeg(kind: kind, start: sub[first].time, end: sub[last].time,
                                     startAltitude: altitude[first], endAltitude: altitude[last],
                                     distanceMetres: distance, maxSpeedMPS: top))
@@ -229,7 +229,7 @@ public enum TrackAnalysis {
         // Runs of the same kind, close together, as blocks; a lap is a skin block, then a ski block.
         var blocks: [[TourLeg]] = []
         for leg in legs {
-            if let last = blocks.last?.last, last.kind == leg.kind, leg.start.timeIntervalSince(last.end) <= 1800 {
+            if let last = blocks.last?.last, last.kind == leg.kind, leg.start.timeIntervalSince(last.end) <= 7200 {
                 blocks[blocks.count - 1].append(leg)
             } else {
                 blocks.append([leg])
@@ -245,7 +245,10 @@ public enum TrackAnalysis {
     }
 
     /// Index ranges of the stretches of track a tour can be in: split at gaps over 5 minutes,
-    /// stops of 5 minutes or more, and road speed (12 m/s over a minute), which are left out.
+    /// stops of 4 minutes or more, and road speed (12 m/s over a minute), which are left out.
+    /// A stop is not moving for 4 minutes, counted to the next fix (the edges of a 5-minute
+    /// stop still read as moving), while the altitude stays
+    /// within 15 m: creeping down the top of a run is still the run.
     private static func tourPieces(_ pts: [TrackPoint], moving: [Bool]) -> [Range<Int>] {
         // Road speed: the minute centred on each point.
         var road = [Bool](repeating: false, count: pts.count)
@@ -264,8 +267,13 @@ public enum TrackAnalysis {
                 if runStart == nil { runStart = i }
                 continue
             }
-            if let start = runStart, pts[i - 1].time.timeIntervalSince(pts[start].time) >= 300 {
-                for j in start..<i { stopped[j] = true }
+            if let start = runStart {
+                let end = pts[min(i, pts.count - 1)].time
+                let heights = pts[start..<i].compactMap(\.altitude)
+                let still = (heights.max() ?? 0) - (heights.min() ?? 0) <= 15
+                if end.timeIntervalSince(pts[start].time) >= 240, still {
+                    for j in start..<i { stopped[j] = true }
+                }
             }
             runStart = nil
         }
