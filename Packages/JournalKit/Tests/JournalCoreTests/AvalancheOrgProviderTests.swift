@@ -52,7 +52,7 @@ struct AvalancheOrgProviderTests {
         #expect(AvalancheDanger.name(danger.highest) == "Considerable")
         #expect(danger.byBand == "considerable above treeline, considerable near treeline, low below treeline")
 
-        #expect(forecast.problemsText == "Wind slab (likely, size 1–2) on NW–SE aspects, upper and middle elevations")
+        #expect(forecast.problemsText == "Wind slab (likely, size 1–2) on NW–SE aspects, above and near treeline")
         let bottomLine = try #require(forecast.bottomLine)
         #expect(bottomLine.hasPrefix("On Sunday, avalanches will be likely at upper elevations"))
         #expect(!bottomLine.contains("<p>") && !bottomLine.contains("&nbsp;"))
@@ -99,9 +99,9 @@ struct AvalancheOrgProviderTests {
         // About 1.3 km east of the Central Cascades line, below Tumalo.
         let trailhead = Coordinate(latitude: 44.0, longitude: -121.60)
         let zone = try #require(AvalancheOrgProvider.zone(containing: trailhead, in: try zones()))
-        #expect(!zone.contains(trailhead))
+        #expect(!zone.outline.contains(trailhead))
         #expect(zone.name == "Central Cascades")
-        #expect(zone.distance(to: trailhead) < AvalancheOrgProvider.edgeToleranceMetres)
+        #expect(zone.outline.distance(to: trailhead) < ZoneOutline.edgeToleranceMetres)
     }
 
     // MARK: - Choosing the day's forecast
@@ -113,6 +113,12 @@ struct AvalancheOrgProviderTests {
         #expect(AvalancheOrgProvider.choose(all, zoneID: 2470, day: pacificDay("2026-01-04"))?.id == 177092)
         #expect(AvalancheOrgProvider.choose(all, zoneID: 2470, day: pacificDay("2026-01-05"))?.id == 177196)
         #expect(AvalancheOrgProvider.choose(all, zoneID: 2471, day: pacificDay("2026-01-04"))?.id == 177093)
+    }
+
+    @Test func aForecastIssuedThatEveningIsTheNextDaysNotThisOnes() throws {
+        // Friday the 2nd: Saturday's forecast went out at 7:17 pm Friday. Nothing in the
+        // fixture covered Friday's midday, so Friday has no forecast rather than Saturday's.
+        #expect(AvalancheOrgProvider.choose(try products(), zoneID: 2470, day: pacificDay("2026-01-02")) == nil)
     }
 
     @Test func aDayWithOnlyASummaryHasNoForecast() throws {

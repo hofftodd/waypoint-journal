@@ -50,5 +50,7 @@ public struct GeoBox: Sendable, Hashable {
 
     public static let contiguousUS = GeoBox(minLat: 24.4, maxLat: 49.5, minLon: -125.0, maxLon: -66.9)
     public static let alaska = GeoBox(minLat: 51.0, maxLat: 71.5, minLon: -180.0, maxLon: -129.0)
+    /// Canada's mainland and islands, loosely: it overlaps the US boxes along the border.
+    public static let canada = GeoBox(minLat: 41.6, maxLat: 83.2, minLon: -141.1, maxLon: -52.5)
     public static let newZealand = GeoBox(minLat: -47.5, maxLat: -34.0, minLon: 166.0, maxLon: 178.9)
 }

@@ -17,7 +17,7 @@ public final class EnrichmentRunner {
     @ObservationIgnored private let weather = WeatherProvider()
     @ObservationIgnored private let openMeteo = OpenMeteoWeather(http: URLSessionHTTPClient())
     @ObservationIgnored private let overpass = OverpassProvider(http: URLSessionHTTPClient())
-    @ObservationIgnored private let avalanche = AvalancheOrgProvider(http: URLSessionHTTPClient())
+    @ObservationIgnored private let avalanche = AvalancheForecasts.standard(http: URLSessionHTTPClient())
     @ObservationIgnored private let monitor = NWPathMonitor()
     /// Shown in the sidebar status line.
     public private(set) var isOnline = false
