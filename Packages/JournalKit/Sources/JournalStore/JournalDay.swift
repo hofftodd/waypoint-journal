@@ -257,10 +257,10 @@ public final class JournalDay {
     public var sortedVisits: [PlaceVisit] { liveVisits.sorted { ($0.arrival ?? .distantPast) < ($1.arrival ?? .distantPast) } }
 
     /// The stops the entry is about: on a day that keeps to its activity (a ski day), only
-    /// those during the activity or within an hour of it, and any the user entered; otherwise
+    /// those during the activity or within 20 minutes of it, and any the user entered; otherwise
     /// all of them. The rest stay on the day (search still finds them), just out of the entry.
     public var activityVisits: [PlaceVisit] {
-        guard activity.keepsToItsSpan, let spans = trackSummary?.activitySpans, !spans.isEmpty else { return sortedVisits }
+        guard let spans = ActivitySpan.saved(kind: activity, track: trackSummary) else { return sortedVisits }
         return sortedVisits.filter { visit in
             guard let arrival = visit.arrival else { return true }
             return ActivitySpan.isNear(arrival, visit.departure ?? arrival, spans: spans)
@@ -269,7 +269,7 @@ public final class JournalDay {
 
     /// Whether a photo taken at `time` belongs in the entry (see `activityVisits`).
     public func keepsPhoto(takenAt time: Date?) -> Bool {
-        guard activity.keepsToItsSpan, let spans = trackSummary?.activitySpans, !spans.isEmpty, let time else { return true }
+        guard let spans = ActivitySpan.saved(kind: activity, track: trackSummary), let time else { return true }
         return ActivitySpan.isNear(time, time, spans: spans)
     }
     public var sortedPhotos: [JournalPhoto] { livePhotos.sorted { $0.order < $1.order } }

@@ -61,6 +61,26 @@ struct TourAnalysisTests {
         #expect(s.skiRuns == 0)                     // skinning is far too slow to be a lift
     }
 
+    @Test func theDriveHomeAndTheShopsAreNotPartOfTheTour() throws {
+        // Dec 13 2026: two laps, back at the car, a drive down to town (fast, with slow
+        // bends), three hours at home, then errands driving around town, uphill at road speed.
+        let s = TrackAnalysis.summarize(track(tour + [
+            Stretch(metres: -120, seconds: 240, speed: 9),             // car park to the highway, slow
+            Stretch(metres: -700, seconds: 1500, speed: 16),           // down the highway
+            Stretch(metres: -60, seconds: 240, speed: 8),              // into town
+            Stretch(metres: 0, seconds: 3 * 3600, speed: 0),           // home
+            Stretch(metres: 124, seconds: 26 * 60, speed: 7.9),        // driving around town
+            Stretch(metres: 0, seconds: 17 * 60, speed: 0),            // the shops
+        ]))
+        let legs = try #require(s.tourLegs)
+        #expect(legs.map(\.kind) == [.skin, .ski, .skin, .ski])
+        #expect(s.tourLaps == 2)
+        #expect(abs(s.tourDescentMetres - 450) < 25)
+        let end = try #require(legs.last?.end)
+        let start = try #require(legs.first?.start)
+        #expect(end.timeIntervalSince(start) < 100 * 60)       // the tour, not the afternoon
+    }
+
     @Test func hikeUpAndWalkDownIsNotATour() {
         let s = TrackAnalysis.summarize(track([
             Stretch(metres: 300, seconds: 3000, speed: 1), Stretch(metres: 0, seconds: 300, speed: 0),

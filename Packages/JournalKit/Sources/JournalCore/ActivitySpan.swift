@@ -8,13 +8,19 @@ public enum ActivitySpan {
     /// The activity's stretches of the day, in order and not overlapping, or nil when nothing
     /// marks them (no workout of that kind, no tour): then the whole day is the activity. A
     /// tour counts from its first climb to its last descent even where the workout started
-    /// late or stopped early.
+    /// late or stopped early; two tours more than an hour apart (a drive between trailheads)
+    /// are two spans.
     public static func intervals(kind: ActivityKind, workouts: [WorkoutSignal], track: TrackSummary?) -> [DateInterval]? {
         var spans = workouts.filter { $0.counts(toward: kind) && $0.end > $0.start }
             .map { DateInterval(start: $0.start, end: $0.end) }
-        if kind == .backcountrySkiing, let legs = track?.tourLegs, let first = legs.first, let last = legs.last,
-           last.end > first.start {
-            spans.append(DateInterval(start: first.start, end: last.end))
+        if kind == .backcountrySkiing, let legs = track?.tourLegs {
+            for leg in legs.sorted(by: { $0.start < $1.start }) where leg.end > leg.start {
+                if let last = spans.last, leg.start.timeIntervalSince(last.end) <= 3600, leg.start >= last.start {
+                    spans[spans.count - 1] = DateInterval(start: last.start, end: max(last.end, leg.end))
+                } else {
+                    spans.append(DateInterval(start: leg.start, end: leg.end))
+                }
+            }
         }
         guard !spans.isEmpty else { return nil }
         var merged: [DateInterval] = []
@@ -26,6 +32,14 @@ public enum ActivitySpan {
             }
         }
         return merged
+    }
+
+    /// The spans an entry keeps to, on any device: those saved by the device that had the
+    /// fixes, else a tour's own (which the synced track summary carries).
+    public static func saved(kind: ActivityKind, track: TrackSummary?) -> [DateInterval]? {
+        guard kind.keepsToItsSpan else { return nil }
+        if let spans = track?.activitySpans, !spans.isEmpty { return spans }
+        return intervals(kind: kind, workouts: [], track: track)
     }
 
     /// The points inside the spans.
@@ -46,8 +60,9 @@ public enum ActivitySpan {
     }
 
     /// Whether something from `start` to `end` belongs to the activity: during it, or within
-    /// `within` seconds (the car park before, the drive out after).
-    public static func isNear(_ start: Date, _ end: Date, spans: [DateInterval], within: TimeInterval = 3600) -> Bool {
+    /// `within` seconds (the car park before, back at the car after). Twenty minutes: a stop
+    /// at home 35 minutes after a tour is not part of it.
+    public static func isNear(_ start: Date, _ end: Date, spans: [DateInterval], within: TimeInterval = 1200) -> Bool {
         distance(from: start, to: end, spans: spans).gap <= within
     }
 
@@ -57,7 +72,7 @@ public enum ActivitySpan {
     /// closest in time. Nil when every stop is further away than that: the shops two hours
     /// after skiing aren't where the skiing was. Stops without times are skipped.
     public static func placeIndex(stops: [(arrival: Date?, departure: Date?, named: Bool)], spans: [DateInterval],
-                                  within: TimeInterval = 3600) -> Int? {
+                                  within: TimeInterval = 1200) -> Int? {
         var best: (index: Int, named: Bool, overlap: Double, gap: Double)?
         for (i, stop) in stops.enumerated() {
             guard let arrival = stop.arrival else { continue }

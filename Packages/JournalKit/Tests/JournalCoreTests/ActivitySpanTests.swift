@@ -98,8 +98,33 @@ struct SkiDayKeepsToTheMountainTests {
         let spans = [DateInterval(start: at(0), end: at(92))]
         #expect(ActivitySpan.isNear(at(-20), at(-2), spans: spans))       // trailhead
         #expect(ActivitySpan.isNear(at(30), at(30), spans: spans))        // a photo on the skin track
-        #expect(ActivitySpan.isNear(at(120), at(130), spans: spans))      // coffee on the way out
-        #expect(!ActivitySpan.isNear(at(200), at(330), spans: spans))     // the shopping center
+        #expect(ActivitySpan.isNear(at(100), at(110), spans: spans))      // back at the car
+        #expect(!ActivitySpan.isNear(at(127), at(324), spans: spans))     // home, 35 minutes after
+        #expect(!ActivitySpan.isNear(at(339), at(356), spans: spans))     // the shopping center
+    }
+
+    @Test func aDeviceWithoutFixesFallsBackToTheTour() {
+        var t = TrackSummary()
+        t.tourLegs = [
+            TourLeg(kind: .skin, start: at(0), end: at(25), startAltitude: 1939, endAltitude: 2161, distanceMetres: 850, maxSpeedMPS: 1),
+            TourLeg(kind: .ski, start: at(28), end: at(32), startAltitude: 2161, endAltitude: 1938, distanceMetres: 820, maxSpeedMPS: 11),
+        ]
+        #expect(ActivitySpan.saved(kind: .backcountrySkiing, track: t) == [DateInterval(start: at(0), end: at(32))])
+        #expect(ActivitySpan.saved(kind: .hiking, track: t) == nil)
+        t.activitySpans = [DateInterval(start: at(-5), end: at(40))]
+        #expect(ActivitySpan.saved(kind: .backcountrySkiing, track: t) == t.activitySpans)
+    }
+
+    @Test func toursHoursApartAreSeparateSpans() throws {
+        var t = TrackSummary()
+        t.tourLegs = [
+            TourLeg(kind: .skin, start: at(0), end: at(25), startAltitude: 1939, endAltitude: 2161, distanceMetres: 850, maxSpeedMPS: 1),
+            TourLeg(kind: .ski, start: at(28), end: at(32), startAltitude: 2161, endAltitude: 1938, distanceMetres: 820, maxSpeedMPS: 11),
+            TourLeg(kind: .skin, start: at(200), end: at(240), startAltitude: 1500, endAltitude: 1800, distanceMetres: 1200, maxSpeedMPS: 1),
+            TourLeg(kind: .ski, start: at(245), end: at(255), startAltitude: 1800, endAltitude: 1500, distanceMetres: 1100, maxSpeedMPS: 12),
+        ]
+        let spans = try #require(ActivitySpan.intervals(kind: .backcountrySkiing, workouts: [], track: t))
+        #expect(spans == [DateInterval(start: at(0), end: at(32)), DateInterval(start: at(200), end: at(255))])
     }
 
     @Test func spansSavedOnTheSummaryRoundTrip() throws {
