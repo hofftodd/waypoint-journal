@@ -7,3 +7,5 @@ xcuserdata/
 .DS_Store
 build/
 TravelJournal.xcodeproj/
+# App Store Connect API keys live in ~/.appstoreconnect, never here.
+*.p8
