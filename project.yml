@@ -37,7 +37,10 @@ targets:
         # both platforms, so the Mac and the iPhone share the same store.
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.hoffmannet.WaypointJournal
         com.apple.developer.weatherkit: true
-        aps-environment: development
+        # CloudKit tells the Mac about changes from the iPhone with a push. macOS names this
+        # entitlement differently from iOS; with the iOS name the Mac gets no pushes and only
+        # picks up the iPhone's changes when it opens. (The iOS file keeps aps-environment.)
+        com.apple.developer.aps-environment: development
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.personal-information.location: true
