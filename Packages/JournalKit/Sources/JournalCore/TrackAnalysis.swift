@@ -186,8 +186,10 @@ public enum TrackAnalysis {
     /// least one skin climb is followed by a ski descent. The altitude is averaged over 30 s
     /// and cut at turning points (10 m hysteresis); legs under 50 m are folded into their
     /// neighbours, and the stops at each end of a leg (transitions) are trimmed off. Then a
-    /// climb slower than 0.4 m/s vertical is skinning, faster is a lift; a descent averaging
-    /// 2.5 m/s or touching 6 m/s for 10 s is skiing, slower is on foot.
+    /// climb slower than 0.25 m/s vertical (900 m/h) is skinning, faster is a lift: a good
+    /// skin track is 400–600 m/h, an old fixed-grip chair still 1,000 m/h or more. A descent
+    /// averaging 3 m/s, or holding 5 m/s for 30 s, is skiing; slower is on foot (a 10 s burst
+    /// is a jog or a GPS jump as often as a turn).
     static func tourLegs(_ points: [TrackPoint]) -> [TourLeg]? {
         let pts = points.filter { $0.altitude != nil }
         guard pts.count >= 10 else { return nil }
@@ -203,9 +205,10 @@ public enum TrackAnalysis {
             let vertical = abs(altitude[last] - altitude[first])
             let distance = pathLength(pts, from: first, to: last)
             let top = windowMaxSpeed(pts, from: first, to: last)
+            let sustained = windowMaxSpeed(pts, from: first, to: last, window: 30)
             let kind: TourLeg.Kind = cut.up
-                ? (vertical / duration < 0.4 ? .skin : .lift)
-                : (distance / duration >= 2.5 || top >= 6 ? .ski : .onFoot)
+                ? (vertical / duration < 0.25 ? .skin : .lift)
+                : (distance / duration >= 3 || sustained >= 5 ? .ski : .onFoot)
             legs.append(TourLeg(kind: kind, start: pts[first].time, end: pts[last].time,
                                 startAltitude: altitude[first], endAltitude: altitude[last],
                                 distanceMetres: distance, maxSpeedMPS: top))
@@ -308,8 +311,8 @@ public enum TrackAnalysis {
         return total
     }
 
-    /// Fastest average speed over any 10 s stretch between two indexes.
-    private static func windowMaxSpeed(_ pts: [TrackPoint], from: Int, to: Int) -> Double {
+    /// Fastest average speed over any `window`-second stretch between two indexes.
+    private static func windowMaxSpeed(_ pts: [TrackPoint], from: Int, to: Int, window: Double = 10) -> Double {
         guard to > from else { return 0 }
         var cumulative = [0.0]
         for i in (from + 1)...to {
@@ -319,9 +322,9 @@ public enum TrackAnalysis {
         }
         var best = 0.0, j = from
         for i in from...to {
-            while j < to, pts[j].time.timeIntervalSince(pts[i].time) < 10 { j += 1 }
+            while j < to, pts[j].time.timeIntervalSince(pts[i].time) < window { j += 1 }
             let dt = pts[j].time.timeIntervalSince(pts[i].time)
-            if dt >= 10 { best = max(best, (cumulative[j - from] - cumulative[i - from]) / dt) }
+            if dt >= window { best = max(best, (cumulative[j - from] - cumulative[i - from]) / dt) }
         }
         return best
     }
