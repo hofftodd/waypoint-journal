@@ -7,9 +7,9 @@ import Testing
 /// skinning at 400–550 m/h, transitions of 3–8 minutes, descents with stops and bursts near 40 km/h.
 struct TourAnalysisTests {
     /// A stretch of the day: `metres` of altitude change over `seconds` at `speed` m/s
-    /// horizontally; `burst` makes its middle 30 s that fast instead.
+    /// horizontally; `burst` makes its middle `burstSeconds` that fast instead.
     struct Stretch {
-        var metres: Double, seconds: Double, speed: Double, burst: Double? = nil
+        var metres: Double, seconds: Double, speed: Double, burst: Double? = nil, burstSeconds: Double = 30
     }
 
     /// One fix every 2 s heading north, with ±1.5 m of altitude noise and ±1 m of position jitter.
@@ -20,7 +20,7 @@ struct TourAnalysisTests {
         for s in stretches {
             let steps = Int(s.seconds / 2)
             for k in 0..<steps {
-                let middle = abs(Double(k) - Double(steps) / 2) * 2 < 30
+                let middle = abs(Double(k) - Double(steps) / 2) * 4 < s.burstSeconds
                 north += 2 * ((s.burst != nil && middle) ? s.burst! : s.speed)
                 altitude += s.metres / Double(steps)
                 t += 2; i += 1
@@ -75,6 +75,22 @@ struct TourAnalysisTests {
         let s = TrackAnalysis.summarize(track(lap + lap))
         #expect(s.tourLegs == nil)
         #expect(s.skiRuns == 2)
+    }
+
+    @Test func slowChairliftIsNotSkinning() {
+        // An old fixed-grip chair: 300 m in 18 min (1,000 m/h), then a run.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 300, seconds: 1100, speed: 1.5), Stretch(metres: 0, seconds: 60, speed: 0),
+            Stretch(metres: -300, seconds: 180, speed: 6), Stretch(metres: 0, seconds: 60, speed: 0)]))
+        #expect(s.tourLegs == nil)
+    }
+
+    @Test func aShortBurstDownTheTrailIsNotSkiing() {
+        // A hike down with a 10 s dash at 8 m/s.
+        let s = TrackAnalysis.summarize(track([
+            Stretch(metres: 300, seconds: 3000, speed: 1), Stretch(metres: 0, seconds: 300, speed: 0),
+            Stretch(metres: -300, seconds: 2400, speed: 1.3, burst: 8, burstSeconds: 10)]))
+        #expect(s.tourLegs == nil)
     }
 
     @Test func dipsOnTheSkinTrackStayPartOfTheClimb() throws {

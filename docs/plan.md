@@ -338,8 +338,9 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   workout. `TrackAnalysis.tourLegs` averages the altitude over 30 s, cuts it at turning
   points (10 m hysteresis), folds legs under 50 m into their neighbours (a dip on the skin
   track stays part of the climb), and trims the stops at each end of a leg so transitions
-  count as neither. A climb slower than 0.4 m/s vertical is a skin (faster is a lift); a
-  descent averaging 2.5 m/s or reaching 6 m/s over 10 s is skiing (slower is on foot). A
+  count as neither. A climb slower than 0.25 m/s vertical (900 m/h) is a skin (faster is a
+  lift, even a slow fixed-grip chair); a descent averaging 3 m/s or holding 5 m/s for 30 s
+  is skiing (slower is on foot: a 10 s burst can be a jog or a GPS jump). A
   skin followed by a ski descent is a lap. With at least one lap, a Hiking or ski workout
   counts toward backcountry skiing instead (`ActivityInference`), the watch's numbers fill
   its fields except distance (steps on skis), and laps, skin vertical and time, and vertical
