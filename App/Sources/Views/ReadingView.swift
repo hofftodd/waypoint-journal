@@ -271,7 +271,8 @@ struct ReadingDayView: View {
             .font(.callout)
             .padding(.top, 8)
         }
-        let sources = [day.conditions.weather?.source, day.conditions.water?.source, day.conditions.snow?.source].compactMap { $0 }
+        let sources = [day.conditions.weather?.source, day.conditions.water?.source, day.conditions.snow?.source,
+                       day.conditions.avalanche?.source].compactMap { $0 }
         if !sources.isEmpty {
             Text("Sources: " + sources.map { [$0.stationName, $0.attribution].compactMap { $0 }.joined(separator: ", ") }.joined(separator: "; "))
                 .font(.caption2).foregroundStyle(.tertiary)

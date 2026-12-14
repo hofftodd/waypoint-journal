@@ -82,8 +82,8 @@ public enum ActivityCatalog {
                 FieldSpec("backcountrySkiing.snowStation", "Snow station", .text, source: .snowStation, section: "Snow"),
                 FieldSpec("backcountrySkiing.conditions", "Conditions", .choice(["Powder", "Wind-affected", "Crust", "Corn", "Mank", "Ice"]), section: "Snow"),
                 FieldSpec("backcountrySkiing.aspects", "Aspects skied", .text, section: "Snow", placeholder: "e.g. N, NE"),
-                FieldSpec("backcountrySkiing.avalancheDanger", "Avalanche danger", .choice(["Low", "Moderate", "Considerable", "High", "Extreme"]), section: "Avalanche"),
-                FieldSpec("backcountrySkiing.avalancheProblems", "Avalanche problems", .text, section: "Avalanche", placeholder: "e.g. wind slab on N–E aspects"),
+                FieldSpec("backcountrySkiing.avalancheDanger", "Avalanche danger", .choice(AvalancheDanger.names), source: .avalancheDanger, section: "Avalanche"),
+                FieldSpec("backcountrySkiing.avalancheProblems", "Avalanche problems", .text, source: .avalancheProblems, section: "Avalanche", placeholder: "e.g. wind slab on N–E aspects"),
                 FieldSpec("backcountrySkiing.observations", "Observations", .longText, section: "Avalanche", placeholder: "Whumpfs, cracking, recent slides, pit results"),
                 FieldSpec("backcountrySkiing.gear", "Skis or splitboard", .text, section: "Tour"),
             ]

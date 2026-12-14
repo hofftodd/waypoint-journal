@@ -262,14 +262,15 @@ struct DayView: View {
     }
 }
 
-/// River and snow readings with their sources. Read-only here; field values carry edits.
+/// River and snow readings and the avalanche forecast, with their sources. Read-only here; field values carry edits.
 private struct ConditionsSection: View {
     let conditions: ConditionsSnapshot
     private var system: MeasurementSystemChoice { Locale.current.measurementSystem == .us ? .us : .metric }
 
     var body: some View {
-        // Weather lives in the day's fields (with its source under the icons); this is the river and snow.
-        if conditions.water != nil || conditions.snow != nil {
+        // Weather lives in the day's fields (with its source under the icons); this is the river,
+        // the snow and the avalanche forecast.
+        if conditions.water != nil || conditions.snow != nil || conditions.avalanche != nil {
             Section {
                 if let water = conditions.water {
                     if let flow = water.flow { LabeledContent("Flow", value: measure(flow.mean, .flow)) }
@@ -281,6 +282,9 @@ private struct ConditionsSection: View {
                     if let new = snow.newSnow24hCm { LabeledContent("New snow", value: measure(new, .snowDepth)) }
                     if let depth = snow.depthCm { LabeledContent("Snow depth", value: measure(depth, .snowDepth)) }
                     source(snow.source)
+                }
+                if let avalanche = conditions.avalanche {
+                    AvalancheRows(forecast: avalanche)
                 }
             } header: {
                 Text("Conditions")
@@ -299,6 +303,33 @@ private struct ConditionsSection: View {
         Text([s.stationName, s.attribution, s.isModelled ? "modelled" : nil].compactMap { $0 }.joined(separator: " · "))
             .font(.caption)
             .foregroundStyle(.secondary)
+    }
+}
+
+/// The day's avalanche forecast as its center issued it: the danger by elevation band, the
+/// problems, the bottom line, and a link to the zone's forecast page.
+private struct AvalancheRows: View {
+    let forecast: AvalancheForecast
+
+    var body: some View {
+        if let danger = forecast.danger {
+            LabeledContent("Avalanche danger", value: AvalancheDanger.name(danger.highest))
+            Text(danger.byBand.prefix(1).uppercased() + danger.byBand.dropFirst())
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        ForEach(forecast.problems, id: \.self) { problem in
+            Text(problem.text).font(.callout)
+        }
+        if let bottomLine = forecast.bottomLine {
+            Text(bottomLine).font(.callout).foregroundStyle(.secondary)
+        }
+        let credit = [forecast.zoneName, forecast.centerName].joined(separator: " · ")
+        if let url = forecast.url {
+            Link(credit, destination: url).font(.caption)
+        } else {
+            Text(credit).font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 

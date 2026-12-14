@@ -17,6 +17,7 @@ public final class EnrichmentRunner {
     @ObservationIgnored private let weather = WeatherProvider()
     @ObservationIgnored private let openMeteo = OpenMeteoWeather(http: URLSessionHTTPClient())
     @ObservationIgnored private let overpass = OverpassProvider(http: URLSessionHTTPClient())
+    @ObservationIgnored private let avalanche = AvalancheOrgProvider(http: URLSessionHTTPClient())
     @ObservationIgnored private let monitor = NWPathMonitor()
     /// Shown in the sidebar status line.
     public private(set) var isOnline = false
@@ -137,7 +138,8 @@ public final class EnrichmentRunner {
         var kinds: [EnrichmentKind] = [.weather]
         switch day.activity {
         case .fishing, .rafting: kinds.append(.water)
-        case .skiing, .backcountrySkiing: kinds.append(.snow)
+        case .skiing: kinds.append(.snow)
+        case .backcountrySkiing: kinds += [.snow, .avalanche]
         default: break
         }
         // The trail a hike or ride followed, once there's a track to match against the map.
@@ -297,6 +299,13 @@ public final class EnrichmentRunner {
                 day.conditions = c
                 apply(report, to: day)
             }
+        case .avalanche:
+            if let forecast = try await avalanche.forecast(at: task.coordinate, day: task.interval) {
+                var c = day.conditions
+                c.avalanche = forecast
+                day.conditions = c
+                apply(forecast, to: day)
+            }
         case .trail:
             guard let path = day.trackSummary?.simplifiedPath, path.count >= 2 else { return }
             let trails = try await overpass.trails(along: path)
@@ -320,7 +329,7 @@ public final class EnrichmentRunner {
             let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
             // Wait for the weather only while it hasn't failed; a failing lookup retries for hours.
-            if pending.contains(where: { [.weather, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
+            if pending.contains(where: { [.weather, .trail, .avalanche].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
             let writing = try await DayWriter.write(DayFacts(day), using: IntelligenceSettings.load().modelChain(for: .writing))
             day.suggestTitle(writing.title)
             day.summary = writing.summary
@@ -336,7 +345,7 @@ public final class EnrichmentRunner {
             let dayID = day.id
             let pending = (try? container.mainContext.fetch(FetchDescriptor<EnrichmentTask>(
                 predicate: #Predicate { $0.dayID == dayID }))) ?? []
-            if pending.contains(where: { [.weather, .water, .snow, .placeName, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
+            if pending.contains(where: { [.weather, .water, .snow, .avalanche, .placeName, .trail].contains($0.kind) && $0.attempts == 0 }) { throw DeferredTask() }
             // The first few tries wait for the map; after that, research without it beats none.
             try await DiscoveryRunner(chain: settings.modelChain(for: .research)).run(for: day, at: task.coordinate, requireMap: task.attempts < 4)
         }
@@ -382,6 +391,16 @@ public final class EnrichmentRunner {
             case .newSnow24h: s.newSnow24hCm.map { .number($0) }
             case .snowDepth: s.depthCm.map { .number($0) }
             case .snowStation: s.source.stationName.map { .text($0) }
+            default: nil
+            }
+        }
+    }
+
+    private func apply(_ f: AvalancheForecast, to day: JournalDay) {
+        fill(day) { source in
+            switch source {
+            case .avalancheDanger: f.danger.map { .text(AvalancheDanger.name($0.highest)) }
+            case .avalancheProblems: f.problemsText.map { .text($0) }
             default: nil
             }
         }

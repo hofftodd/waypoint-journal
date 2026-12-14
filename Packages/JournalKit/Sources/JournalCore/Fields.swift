@@ -23,6 +23,8 @@ public enum FieldSource: String, Codable, Hashable, Sendable {
     case waterBody, gaugeName, waterTemp, waterFlow, waterStage
     // snow station
     case newSnow24h, snowDepth, snowStation
+    // avalanche forecast (avalanche.org)
+    case avalancheDanger, avalancheProblems
     // places and track
     case primaryPlace, placesVisited, foodPlaces
     /// The mapped trail or route the day's track followed (`TrailMatcher`); the main place until that's known.
