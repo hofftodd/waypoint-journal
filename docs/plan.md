@@ -347,9 +347,10 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   skied come from the legs (`TrackSummary.tourLegs`). Cross-country skiing workouts map to
   backcountry skiing directly, because that's how tours get logged.
 - **Activity span** (`ActivitySpan`): a day's activity is the stretch its workouts cover
-  (those that count toward it), or for a tour with no workout its first climb to its last
-  descent. The activity's track fields are worked out from the fixes inside that span, its
-  place (`primaryPlace`, the trail stand-in) is the stop overlapping or within an hour of it,
+  (those that count toward it), together with a tour's first climb to its last descent
+  (the watch started late or stopped early). The activity's track fields are worked out from the fixes inside that span, its
+  place (`primaryPlace`, the trail stand-in) is the stop overlapping or within an hour of it
+  (a named stop before an unnamed one),
   and the day's location moves to where the span starts unless the user set it. So the
   shops after a ski day don't become the ski area, and the drive home doesn't set the top
   speed. Days with nothing marking the span use the whole day, as before. The map still

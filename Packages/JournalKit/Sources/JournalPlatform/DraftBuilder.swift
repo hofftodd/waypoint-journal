@@ -137,7 +137,7 @@ public struct DraftBuilder {
             else if spans == nil { day.trackSummary } else { nil }
         let visits = day.sortedVisits
         let main: PlaceVisit? = if let user = day.userLocation { user }
-            else if let spans { ActivitySpan.placeIndex(stops: visits.map { ($0.arrival, $0.departure) }, spans: spans).map { visits[$0] } }
+            else if let spans { ActivitySpan.placeIndex(stops: visits.map { ($0.arrival, $0.departure, $0.name?.isEmpty == false) }, spans: spans).map { visits[$0] } }
             else { visits.max { ($0.duration ?? 0) < ($1.duration ?? 0) } }
         var values = day.fields
         for spec in ActivityCatalog.fields(for: day.activity) {
