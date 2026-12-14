@@ -233,5 +233,9 @@ cd Packages/JournalKit && swift test
 - `scripts/testflight.sh` archives a clean checkout of `HEAD` for iOS and macOS and uploads
   both to App Store Connect. The build number is the commit count, so every upload needs a
   new commit.
+  It signs in with an App Store Connect API key when
+  `~/.appstoreconnect/waypoint-journal.env` names one (see the script's header), and falls
+  back to Xcode's signed-in account otherwise; Xcode's account can sign itself out, the key
+  doesn't.
 - `.ai-delegate/Dockerfile` is a Linux image with Swift, used to build and test
   `JournalCore` away from a Mac.
