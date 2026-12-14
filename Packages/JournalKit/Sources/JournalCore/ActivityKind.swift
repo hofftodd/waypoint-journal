@@ -23,6 +23,11 @@ public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable 
         }
     }
 
+    /// Whether a day of this activity is only its activity: a ski day's entry is the time on
+    /// the mountain, so the shops on the way home stay out of its places, map, photos and
+    /// summary (`ActivitySpan`). Other days tell the whole day.
+    public var keepsToItsSpan: Bool { self == .skiing || self == .backcountrySkiing }
+
     /// SF Symbol name.
     public var symbol: String {
         switch self {

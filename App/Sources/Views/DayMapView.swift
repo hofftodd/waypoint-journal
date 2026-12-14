@@ -11,7 +11,7 @@ struct DayMapSection: View {
     private var path: [CLLocationCoordinate2D] { (day.trackSummary?.simplifiedPath ?? []).map(\.clLocation) }
     /// Drawn piece by piece, so a gap in the recording isn't bridged by a straight line.
     private var pieces: [[CLLocationCoordinate2D]] { (day.trackSummary?.pathPieces ?? []).map { $0.map(\.clLocation) } }
-    private var stops: [PlaceVisit] { day.sortedVisits.filter { ($0.duration ?? 0) >= 10 * 60 || $0.name != nil } }
+    private var stops: [PlaceVisit] { day.activityVisits.filter { ($0.duration ?? 0) >= 10 * 60 || $0.name != nil } }
     private var night: Waypoint? { day.overnight?.waypoint.coordinate == nil ? nil : day.overnight?.waypoint }
 
     var body: some View {

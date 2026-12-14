@@ -147,8 +147,8 @@ struct DayView: View {
                 .disabled(select == nil)
                 .accessibilityHint("Opens the trip")
             }
-            if day.sortedVisits.contains(where: { !$0.isEnteredByUser }) {
-                Text(day.sortedVisits.filter { !$0.isEnteredByUser }.map(\.displayName).joined(separator: " · "))
+            if day.activityVisits.contains(where: { !$0.isEnteredByUser }) {
+                Text(day.activityVisits.filter { !$0.isEnteredByUser }.map(\.displayName).joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

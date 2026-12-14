@@ -27,7 +27,7 @@ struct DayPhotosSection: View {
     @State private var picked: [PhotosPickerItem] = []
 
     private var accepted: [JournalPhoto] { day.sortedPhotos.filter(\.accepted) }
-    private var suggested: [JournalPhoto] { day.sortedPhotos.filter { !$0.accepted } }
+    private var suggested: [JournalPhoto] { day.sortedPhotos.filter { !$0.accepted && day.keepsPhoto(takenAt: $0.takenAt) } }
 
     var body: some View {
         Section {

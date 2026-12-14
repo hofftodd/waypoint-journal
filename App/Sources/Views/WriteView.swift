@@ -206,9 +206,9 @@ private struct DayFactsPanel: View {
                     Button("Insert summary", systemImage: "text.insert") { insert(day.summary + "\n\n") }
                 }
             }
-            if !day.sortedVisits.isEmpty {
+            if !day.activityVisits.isEmpty {
                 Section("Places") {
-                    ForEach(day.sortedVisits) { visit in
+                    ForEach(day.activityVisits) { visit in
                         Button(visit.displayName) { insert(visit.displayName) }
                     }
                 }

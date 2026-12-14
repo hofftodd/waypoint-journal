@@ -82,3 +82,30 @@ struct ActivitySpanTests {
         #expect(ActivitySpan.placeIndex(stops: [(at(200), at(330), true)], spans: spans) == nil)
     }
 }
+
+struct SkiDayKeepsToTheMountainTests {
+    let start = Date(timeIntervalSinceReferenceDate: 819_017_000)
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+
+    @Test func onlySkiDaysKeepToTheirSpan() {
+        #expect(ActivityKind.backcountrySkiing.keepsToItsSpan)
+        #expect(ActivityKind.skiing.keepsToItsSpan)
+        #expect(!ActivityKind.hiking.keepsToItsSpan)
+        #expect(!ActivityKind.travel.keepsToItsSpan)
+    }
+
+    @Test func theShopsAfterwardAreNotNear() {
+        let spans = [DateInterval(start: at(0), end: at(92))]
+        #expect(ActivitySpan.isNear(at(-20), at(-2), spans: spans))       // trailhead
+        #expect(ActivitySpan.isNear(at(30), at(30), spans: spans))        // a photo on the skin track
+        #expect(ActivitySpan.isNear(at(120), at(130), spans: spans))      // coffee on the way out
+        #expect(!ActivitySpan.isNear(at(200), at(330), spans: spans))     // the shopping center
+    }
+
+    @Test func spansSavedOnTheSummaryRoundTrip() throws {
+        var t = TrackSummary()
+        t.activitySpans = [DateInterval(start: at(0), end: at(92))]
+        let back = try JSONDecoder().decode(TrackSummary.self, from: JSONEncoder().encode(t))
+        #expect(back.activitySpans == t.activitySpans)
+    }
+}
