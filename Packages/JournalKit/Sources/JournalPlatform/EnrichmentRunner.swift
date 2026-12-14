@@ -25,6 +25,13 @@ public final class EnrichmentRunner {
     public private(set) var running = false
     /// Why AI work is on hold, in the model's own words, while the chosen model is busy.
     public private(set) var waitingOnModel: String?
+    /// Days the user asked to update, and where each update has got to (DayUpdate).
+    public private(set) var updates: [UUID: DayUpdate] = [:]
+    /// Tasks put off because the model is busy, so a day's update can say it's waiting.
+    @ObservationIgnored private var busyTaskIDs: Set<UUID> = []
+    /// The next run, when a task was put off for a few minutes (the summary waiting for the
+    /// weather): without it, that task waited for the next launch or change of network.
+    @ObservationIgnored private var wake: Task<Void, Never>?
 
     public init(container: ModelContainer, registry: ProviderRegistry) {
         self.container = container
@@ -34,10 +41,80 @@ public final class EnrichmentRunner {
             Self.log.info("network: \(online ? "online" : "offline", privacy: .public)")
             MainActor.assumeIsolated {      // the monitor runs on the main queue
                 self?.isOnline = online
+                self?.refreshUpdates()
                 if online { Task { await self?.runDue() } }
             }
         }
         monitor.start(queue: .main)
+    }
+
+    // MARK: Update with AI's progress
+
+    /// The user pressed Update with AI: the day shows it's working from now until its
+    /// lookups finish or fail, whichever view or run does the work.
+    /// `step` is the drafting that comes before the lookups (DraftBuilder).
+    public func beginUpdate(for day: JournalDay, step: String) {
+        drafting.insert(day.id)
+        updates[day.id] = DayUpdate(state: .working, step: step)
+    }
+
+    /// The draft is built: redo the day's lookups, and show their progress until they're done.
+    public func startUpdateLookups(for day: JournalDay) {
+        drafting.remove(day.id)
+        requeue(for: day)
+        updates[day.id] = DayUpdate(state: .working, step: "Waiting for its turn")
+        refreshUpdates()
+    }
+
+    /// The update stopped before any lookups (no location): nothing more to show.
+    public func endUpdate(for day: JournalDay) {
+        drafting.remove(day.id)
+        updates[day.id] = nil
+    }
+
+    /// Days still drafting: they have no lookups queued yet, which isn't "finished".
+    @ObservationIgnored private var drafting: Set<UUID> = []
+
+    /// Sets each updating day's state from the lookups it has left.
+    public func refreshUpdates() {
+        let context = container.mainContext
+        let online = isOnlineNow
+        for (dayID, update) in updates where !drafting.contains(dayID) {
+            if case .finished = update.state { continue }
+            let tasks = (try? context.fetch(FetchDescriptor<EnrichmentTask>(predicate: #Predicate { $0.dayID == dayID }))) ?? []
+            let pending = tasks.map {
+                DayUpdate.Pending(kind: $0.kind, attempts: $0.attempts, isExhausted: $0.isExhausted,
+                                  waitsOnModel: busyTaskIDs.contains($0.id))
+            }
+            let state = DayUpdate.state(pending: pending, online: online, modelReason: waitingOnModel, previous: update.state)
+            if state != update.state {
+                Self.log.info("update \(dayID.uuidString, privacy: .public): \(String(describing: state), privacy: .public)")
+                updates[dayID] = DayUpdate(state: state, step: state == .working ? update.step : nil)
+            }
+        }
+    }
+
+    private func showStep(_ kind: EnrichmentKind, of dayID: UUID) {
+        guard let update = updates[dayID], update.isActive else { return }
+        updates[dayID]?.step = DayUpdate.step(for: kind)
+    }
+
+    /// Runs again when the soonest put-off task is due, if that's within a few minutes.
+    private func scheduleWake() {
+        wake?.cancel()
+        wake = nil
+        let context = container.mainContext
+        let now = Date.now
+        let soon = now.addingTimeInterval(15 * 60)
+        var next = FetchDescriptor<EnrichmentTask>(predicate: #Predicate { $0.nextAttempt > now && $0.nextAttempt <= soon },
+                                                   sortBy: [SortDescriptor(\.nextAttempt)])
+        next.fetchLimit = 1
+        guard let due = (try? context.fetch(next))?.first?.nextAttempt else { return }
+        wake = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(1, due.timeIntervalSinceNow + 1)))
+            guard !Task.isCancelled else { return }
+            await self?.runDue()
+        }
     }
 
     /// The user answered the activity question: keep `kind` (nil: the app's guess was right)
@@ -106,10 +183,15 @@ public final class EnrichmentRunner {
     public func runDue() async {
         guard !running else { rerunRequested = true; return }
         running = true
-        defer { running = false }
+        defer {
+            running = false
+            refreshUpdates()
+            scheduleWake()
+        }
         repeat {
             rerunRequested = false
             await runDueOnce()
+            refreshUpdates()
         } while rerunRequested && isOnlineNow
     }
 
@@ -121,6 +203,9 @@ public final class EnrichmentRunner {
         let due = (try? context.fetch(FetchDescriptor<EnrichmentTask>(
             predicate: #Predicate { $0.nextAttempt <= now },
             sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+        // Tasks put off for another of their day's lookups: once that one is done in this
+        // pass, they go again in the next instead of two minutes later.
+        var putOff: [EnrichmentTask] = []
         for task in due where !task.isExhausted {
             guard isOnlineNow else { break }
             // `requeue` may have deleted it while an earlier task was running.
@@ -134,10 +219,16 @@ public final class EnrichmentRunner {
             if [.summary, .discovery].contains(task.kind), day.awaitsActivityAnswer(now: now) {
                 context.delete(task); continue
             }
+            showStep(task.kind, of: dayID)
+            busyTaskIDs.remove(task.id)
             do {
                 try await run(task, day: day)
                 Self.log.info("lookup \(task.kindRaw, privacy: .public): done")
                 if [.summary, .discovery].contains(task.kind) { waitingOnModel = nil }
+                for waiting in putOff where waiting.dayID == dayID && !waiting.isDeleted && waiting.modelContext != nil {
+                    waiting.nextAttempt = .now
+                    rerunRequested = true
+                }
                 // Research queued before it was turned off didn't run; don't mark it done.
                 if task.kind != .placeName, !(task.kind == .discovery && IntelligenceSettings.load().discovery == .off) {
                     day.recordRun(task.kindRaw)
@@ -154,10 +245,12 @@ public final class EnrichmentRunner {
                 Self.log.info("lookup \(task.kindRaw, privacy: .public): model busy, waiting: \(why, privacy: .public)")
                 task.nextAttempt = .now.addingTimeInterval(600)
                 waitingOnModel = why
+                busyTaskIDs.insert(task.id)
             } catch is DeferredTask {
                 Self.log.info("lookup \(task.kindRaw, privacy: .public): deferred")
                 // Waits on another task (e.g. summary after weather): try again shortly.
                 task.nextAttempt = .now.addingTimeInterval(120)
+                putOff.append(task)
             } catch {
                 Self.log.error("lookup \(task.kindRaw, privacy: .public) failed: \(String(describing: error), privacy: .public)")
                 task.recordFailure(error)

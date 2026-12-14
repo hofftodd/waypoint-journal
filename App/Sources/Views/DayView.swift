@@ -11,12 +11,13 @@ struct DayView: View {
     /// Opens another sidebar item (the trip this day belongs to).
     var select: ((SidebarItem) -> Void)? = nil
     @State private var writing = false
-    @State private var updating = false
+    /// What Apple Health had, or why the update stopped (no location), under the progress.
     @State private var updateNote: String?
     @Environment(AppModel.self) private var model
 
     var body: some View {
         Form {
+            updateSection
             header
             entrySection
             DayMapSection(day: day)
@@ -56,8 +57,10 @@ struct DayView: View {
         }
         #endif
         .toolbar {
-            if updating {
+            if update?.isActive == true {
                 ProgressView().controlSize(.small)
+                    .help("Updating with AI")
+                    .accessibilityLabel("Updating with AI")
             } else {
                 Button("Update with AI", systemImage: "sparkles") { Task { await updateNow() } }
                     .help("Fill in this day again from its track, workouts, photos and online sources")
@@ -80,30 +83,72 @@ struct DayView: View {
 
     static let log = Logger(subsystem: "com.hoffmannet.WaypointJournal", category: "update")
 
+    /// This day's Update with AI, kept by the enrichment runner rather than this view: the
+    /// lookups outlast the button's own work (a run already going takes them, the summary
+    /// waits for the weather), and the progress stays up when the user comes back to the day.
+    private var update: DayUpdate? { model.enrichment.updates[day.id] }
+
     private func updateNow() async {
-        updating = true
-        defer { updating = false }
+        guard update?.isActive != true else { return }
+        let enrichment = model.enrichment
+        enrichment.beginUpdate(for: day, step: "Reading the day's track, workouts and photos")
         updateNote = nil
         day.discoveryApproved = true
         Self.log.info("update: building draft for \(day.date, privacy: .public)")
-        let report = await DraftBuilder(container: model.container, enrichment: model.enrichment).build(day, force: true)
+        let report = await DraftBuilder(container: model.container, enrichment: enrichment).build(day, force: true)
         let health = Self.describe(report)
-        Self.log.info("update: draft built; coordinate \(day.coordinate == nil ? "none" : "set", privacy: .public), online \(model.enrichment.isOnline, privacy: .public)")
+        Self.log.info("update: draft built; coordinate \(day.coordinate == nil ? "none" : "set", privacy: .public), online \(enrichment.isOnline, privacy: .public)")
         guard day.coordinate != nil else {
+            enrichment.endUpdate(for: day)
             updateNote = (health.map { $0 + " " } ?? "") + "Set the day's location so Waypoint can look up its weather and places."
             return
         }
-        model.enrichment.requeue(for: day)
-        guard model.enrichment.isOnlineNow else {
-            updateNote = "Offline. The lookups will run when you're back online."
-            return
+        updateNote = health
+        enrichment.startUpdateLookups(for: day)
+        // Returns at once when another run is going; that run picks these tasks up, and the
+        // progress row follows them either way.
+        if enrichment.isOnlineNow { await enrichment.runDue() }
+        Self.log.info("update: runDue returned; still running \(enrichment.running, privacy: .public)")
+    }
+
+    /// Top of the entry, so it's in view: a spinner and the step while the update runs,
+    /// then how it ended.
+    @ViewBuilder private var updateSection: some View {
+        if update != nil || updateNote != nil {
+            Section {
+                if let update {
+                    switch update.state {
+                    case .working:
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Updating with AI…").font(.subheadline.weight(.semibold))
+                                if let step = update.step {
+                                    Text(step + "…").font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    case .offline:
+                        statusLine("Offline. The update finishes when you're back online.", "wifi.slash")
+                    case .waitingOnModel(let why):
+                        statusLine("Waiting for the AI model to write the summary and research. \(why)", "hourglass")
+                    case .failed:
+                        statusLine("Some lookups didn't work. Waypoint will try them again later.", "exclamationmark.triangle")
+                    case .finished(let at):
+                        statusLine("Updated with AI at \(at.formatted(date: .omitted, time: .shortened)).", "checkmark.circle")
+                    }
+                }
+                if let updateNote {
+                    statusLine(updateNote, "sparkles")
+                }
+            }
         }
-        await model.enrichment.runDue()
-        Self.log.info("update: lookups done; still running \(model.enrichment.running, privacy: .public)")
-        // runDue returns at once when another run is going; that run picks these tasks up.
-        updateNote = (health.map { $0 + " " } ?? "") + (model.enrichment.running
-            ? "Looking things up… the day fills in as results arrive."
-            : "Updated \(Date.now.formatted(date: .omitted, time: .shortened)).")
+    }
+
+    private func statusLine(_ text: String, _ symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.footnote).foregroundStyle(.secondary)
     }
 
     /// One line on what Apple Health had for the day, so a missing workout isn't a mystery.
@@ -131,10 +176,6 @@ struct DayView: View {
             Text(day.date.formatted(date: .complete, time: .omitted))
                 .foregroundStyle(.secondary)
             DayLocationRow(day: day) { model.enrichment.requeue(for: day) }
-            if let updateNote {
-                Label(updateNote, systemImage: "sparkles")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
             if let trip = day.trip {
                 Button {
                     select?(.trip(trip.id))
