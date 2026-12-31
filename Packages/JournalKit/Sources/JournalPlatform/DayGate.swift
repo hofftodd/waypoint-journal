@@ -141,7 +141,8 @@ public enum DayGate {
 
     // MARK: Days missed while the app was closed
 
-    private static let evaluatedKey = "evaluatedDays"
+    /// Dates already decided, by `DayKey`, so a change of time zone doesn't decide them again.
+    private static let evaluatedDays = DayKeySet(key: "evaluatedDayKeys", legacyKey: "evaluatedDays", keepDays: 100)
 
     /// Looks at every date that hasn't been decided yet: the last 30 days (a week offline
     /// on a river still gets its days), and every past date inside a trip, so a trip the
@@ -150,14 +151,14 @@ public enum DayGate {
     public static func backfill(in context: ModelContext) async -> [JournalDay] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
-        let stored = UserDefaults.standard.array(forKey: evaluatedKey) as? [Double]
-        var evaluated = Set(stored ?? [])
+        let stored = evaluatedDays.load()
+        var evaluated = stored ?? []
         var dates = Set<Date>()
         // The first time, only the last week: a month of old days and questions at once
         // would be a lot to be handed.
         for back in 2...(stored == nil ? 7 : 30) {
             if let date = calendar.date(byAdding: .day, value: -back, to: today),
-               !evaluated.contains(date.timeIntervalSinceReferenceDate) { dates.insert(date) }
+               !evaluated.contains(DayKey.of(date)) { dates.insert(date) }
         }
         let earliest = calendar.date(byAdding: .day, value: -90, to: today)!
         for trip in (try? context.fetch(FetchDescriptor<Trip>())) ?? [] {
@@ -175,15 +176,14 @@ public enum DayGate {
             if DayStore.existingDay(for: date, in: context) == nil,
                let day = await day(for: date, full: true, in: context) { made.append(day) }
             // Yesterday's night isn't known until morning; older dates are settled.
-            if date < settledBefore { evaluated.insert(date.timeIntervalSinceReferenceDate) }
+            if date < settledBefore { evaluated.insert(DayKey.of(date)) }
         }
         if stored == nil {
             for back in 8...30 {
-                if let date = calendar.date(byAdding: .day, value: -back, to: today) { evaluated.insert(date.timeIntervalSinceReferenceDate) }
+                if let date = calendar.date(byAdding: .day, value: -back, to: today) { evaluated.insert(DayKey.of(date)) }
             }
         }
-        let cutoff = today.addingTimeInterval(-100 * 86_400).timeIntervalSinceReferenceDate
-        UserDefaults.standard.set(evaluated.filter { $0 >= cutoff }.sorted(), forKey: evaluatedKey)
+        evaluatedDays.save(evaluated)
         if !made.isEmpty { try? context.save() }
         return made
     }

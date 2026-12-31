@@ -148,11 +148,11 @@ public extension Trip {
     var nextOpenDate: Date? {
         guard let startDate else { return nil }
         let calendar = Calendar.current
-        let taken = Set(allDays.map { calendar.startOfDay(for: $0.date) })
+        let taken = Set(allDays.map(\.dayKey))
         var date = calendar.startOfDay(for: startDate)
         let last = calendar.startOfDay(for: max(endDate ?? startDate, startDate))
         while date <= last {
-            if !taken.contains(date) { return date }
+            if !taken.contains(DayKey.of(date)) { return date }
             date = calendar.date(byAdding: .day, value: 1, to: date)!
         }
         return date
