@@ -39,54 +39,21 @@ public enum JournalDeletion {
 /// on this device. Adding a day by hand clears the date again. Kept for 30 days, which is
 /// longer than anything creates days for automatically.
 public enum DismissedDays {
-    private static let key = "dismissedDays"
+    private static let set = DayKeySet(key: "dismissedDayKeys", legacyKey: "dismissedDays", keepDays: 30)
 
-    public static func contains(_ date: Date) -> Bool {
-        stored().contains(Calendar.current.startOfDay(for: date).timeIntervalSinceReferenceDate)
-    }
-
-    public static func add(_ date: Date) {
-        var set = stored()
-        set.insert(Calendar.current.startOfDay(for: date).timeIntervalSinceReferenceDate)
-        save(set)
-    }
-
-    public static func remove(_ date: Date) {
-        var set = stored()
-        set.remove(Calendar.current.startOfDay(for: date).timeIntervalSinceReferenceDate)
-        save(set)
-    }
-
-    private static func stored() -> Set<Double> {
-        Set(UserDefaults.standard.array(forKey: key) as? [Double] ?? [])
-    }
-
-    private static func save(_ set: Set<Double>) {
-        let cutoff = Date.now.addingTimeInterval(-30 * 86_400).timeIntervalSinceReferenceDate
-        UserDefaults.standard.set(set.filter { $0 >= cutoff }.sorted(), forKey: key)
-    }
+    public static func contains(_ date: Date) -> Bool { set.contains(date) }
+    public static func add(_ date: Date) { set.insert(date) }
+    public static func remove(_ date: Date) { set.remove(date) }
 }
 
 /// Dates this device made an entry for. If the entry is gone and this device didn't delete
 /// it, another device did: the phone must not make it again (docs/plan.md, Which days get an
 /// entry). Device-only, 90 days.
 public enum MadeDays {
-    private static let key = "madeDays"
+    private static let set = DayKeySet(key: "madeDayKeys", legacyKey: "madeDays", keepDays: 90)
 
-    public static func contains(_ date: Date) -> Bool {
-        stored().contains(Calendar.current.startOfDay(for: date).timeIntervalSinceReferenceDate)
-    }
-
-    public static func add(_ date: Date) {
-        var set = stored()
-        set.insert(Calendar.current.startOfDay(for: date).timeIntervalSinceReferenceDate)
-        let cutoff = Date.now.addingTimeInterval(-90 * 86_400).timeIntervalSinceReferenceDate
-        UserDefaults.standard.set(set.filter { $0 >= cutoff }.sorted(), forKey: key)
-    }
-
-    private static func stored() -> Set<Double> {
-        Set(UserDefaults.standard.array(forKey: key) as? [Double] ?? [])
-    }
+    public static func contains(_ date: Date) -> Bool { set.contains(date) }
+    public static func add(_ date: Date) { set.insert(date) }
 }
 
 /// Housekeeping on what only this device keeps (docs/plan.md, Capture → What's kept).
@@ -111,10 +78,11 @@ public enum DayDuplicates {
     /// The choice of which to keep depends only on synced data, so every device agrees.
     @discardableResult
     public static func merge(in context: ModelContext) -> Int {
-        let calendar = Calendar.current
         let days = (try? context.fetch(FetchDescriptor<JournalDay>())) ?? []
         var removed = 0
-        for (_, group) in Dictionary(grouping: days, by: { calendar.startOfDay(for: $0.date) }) where group.count > 1 {
+        // By each entry's own date where it happened (DayKey): the phone's time zone may
+        // have changed since either was made.
+        for (_, group) in Dictionary(grouping: days, by: \.dayKey) where group.count > 1 {
             let ordered = group.sorted {
                 ($0.hasUserWork ? 0 : 1, $0.createdAt, $0.id.uuidString) < ($1.hasUserWork ? 0 : 1, $1.createdAt, $1.id.uuidString)
             }

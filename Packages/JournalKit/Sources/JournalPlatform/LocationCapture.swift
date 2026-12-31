@@ -208,10 +208,16 @@ public enum DayStore {
     }
 
     /// The day for `date` if there is one; never creates it. `DayGate` decides that.
+    /// The entry for `date` (a date here and now), matched by its date where it happened
+    /// (`DayKey`): after a flight across the date line an entry's midnight can be a day off
+    /// from this device's.
     public static func existingDay(for date: Date, in context: ModelContext) -> JournalDay? {
-        let start = Calendar.current.startOfDay(for: date)
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
-        return try? context.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= start && $0.date < end })).first
+        let key = DayKey.of(date)
+        // Every time zone's midnight for this date lies within a day and a half of ours.
+        let from = date.addingTimeInterval(-36 * 3600), to = date.addingTimeInterval(36 * 3600)
+        let near = (try? context.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date > from && $0.date < to },
+                                                                   sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+        return near.first { $0.dayKey == key }
     }
 
     private static func findOrCreate(_ date: Date, in context: ModelContext) -> JournalDay {

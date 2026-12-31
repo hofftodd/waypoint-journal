@@ -490,6 +490,12 @@ The phone can make an entry on its own while the Mac's New Day makes another. At
 the user's work first, then the older), moving their stops over. Entries with the user's
 writing, picks, typed values, added photos or confirmed night are never removed.
 
+An entry is a date where it happened (`DayKey`, "2026-11-29" read in the day's own time
+zone), not a midnight in the device's current one. Finding a date's entry, merging, a
+trip's next open date, and the device's lists of decided, made and deleted dates all go by
+it. Before, reaching New Zealand made a second entry for every recent Oregon day (an
+Oregon midnight is outside Auckland's same date) and the merge couldn't see they matched.
+
 
 - Always: `CLLocationManager` visit monitoring + significant-change updates → `LocationSample`
   and `PlaceVisit`. Low battery cost; needs "Always" authorization, asked for after the user

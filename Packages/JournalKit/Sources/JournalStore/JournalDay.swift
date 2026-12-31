@@ -66,6 +66,8 @@ public final class JournalDay {
     // MARK: Typed accessors
 
     public var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
+    /// The day's date where it happened ("2026-11-29"): what makes two entries the same day.
+    public var dayKey: String { DayKey.of(date, in: timeZone) }
 
     /// The whole local day, for lookups.
     public var interval: DateInterval {
