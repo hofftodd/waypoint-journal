@@ -88,6 +88,13 @@ public struct DraftBuilder {
         return Report(workouts: workouts, healthChecked: HealthWorkouts.isAvailable && IntelligenceSettings.load().useHealthWorkouts)
     }
 
+    /// Find and name the night again, and nothing else (Update All Days with AI): unlike
+    /// `build`, it doesn't redo the track numbers, which on the Mac, with no workouts or fixes,
+    /// would trade the watch's for the synced track's.
+    public func refreshNight(_ day: JournalDay) async {
+        await updateNight(day, in: container.mainContext)
+    }
+
     /// The night after `day`: locate from fixes and stops 21:00–06:00, then name from nearby map data
     /// when online. Never replaces a confirmed night.
     func updateNight(_ day: JournalDay, in context: ModelContext) async {
