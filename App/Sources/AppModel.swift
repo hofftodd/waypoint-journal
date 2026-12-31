@@ -46,6 +46,7 @@ final class AppModel {
         DeviceData.pruneLocationSamples(in: container.mainContext)
         DayDuplicates.merge(in: container.mainContext)
         queueRecentDays()
+        queueSummariesForNewWriter()
         Task {
             await HealthWorkouts.requestAuthorization()   // asks once; silent after that
             await buildRecentDrafts()
@@ -60,6 +61,17 @@ final class AppModel {
         let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
         let days = (try? container.mainContext.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= since }))) ?? []
         for day in days { enrichment.enqueue(for: day) }
+    }
+
+    /// Once per writer version (`DayWriter.basisVersion`): queue every day, so summaries written
+    /// by an older writer are written again. Only the summaries run: everything else already
+    /// ran on what the day has.
+    private func queueSummariesForNewWriter() {
+        let key = "summaryWriterVersion"
+        guard UserDefaults.standard.integer(forKey: key) < DayWriter.basisVersion else { return }
+        let days = (try? container.mainContext.fetch(FetchDescriptor<JournalDay>())) ?? []
+        for day in days where day.activity != .home { enrichment.enqueue(for: day) }
+        UserDefaults.standard.set(DayWriter.basisVersion, forKey: key)
     }
 
     /// Draft today and yesterday (yesterday's night is only known this morning).

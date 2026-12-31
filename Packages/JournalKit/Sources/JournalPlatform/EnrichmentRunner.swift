@@ -452,10 +452,7 @@ public extension DayFacts {
             case .people(let p): p.joined(separator: ", ")
             case .number(let n):
                 if case .number(let unit) = spec.kind {
-                    // Whole degrees: "38.7°F" reads as false precision in a sentence.
-                    { let d = Units.display(n, unit, system: system)
-                      let digits = unit == .temperature ? 0...0 : 0...1
-                      return "\(d.value.formatted(.number.precision(.fractionLength(digits)))) \(d.symbol)" }()
+                    Units.sentence(n, unit, system: system)
                 } else { "\(n)" }
             case .catches(let c): c.map { [$0.species, $0.method.isEmpty ? nil : "on \($0.method)"].compactMap { $0 }.joined(separator: " ") }.joined(separator: "; ")
             case .waypoints(let w): w.filter { !$0.isSuggested }.map { $0.name.isEmpty ? $0.kind.title : $0.name }.joined(separator: "; ")

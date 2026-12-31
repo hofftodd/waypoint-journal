@@ -43,6 +43,11 @@ public struct DayWriting: Codable, Hashable, Sendable {
 /// Title, summary and writing prompts for a day (docs/plan.md, Summary and prompts).
 /// The summary is separate from the user's entry and never written into it.
 public enum DayWriter {
+    /// Part of what a summary is based on (`runBasis`): raised when what the writer is given
+    /// changes for every day, so the summaries written before are written again once. 2: whole
+    /// feet and metres ("3,906.7 feet" before).
+    public static let basisVersion = 2
+
     static let schema = JSONSchema(name: "day_writing", root: JSONSchema.object([
         "title": JSONSchema.string("A short title for the day, 2 to 6 words, no date."),
         "summary": JSONSchema.string("3 to 5 plain sentences in the first person plural, only from the facts given."),

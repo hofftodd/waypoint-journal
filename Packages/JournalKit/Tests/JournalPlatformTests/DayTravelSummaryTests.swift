@@ -50,5 +50,7 @@ struct DayTravelSummaryTests {
         #expect(facts.promptText.contains("After the activity: Drove about 3.5 h to Jed's House"))
         // The summary runs again once for the drive: it's part of what the summary is based on.
         #expect(day.runBasis("summary").contains("Drove about"))
+        // And the writer's version, so a new writer rewrites summaries once.
+        #expect(day.runBasis("summary").contains(" · w\(DayWriter.basisVersion)"))
     }
 }
