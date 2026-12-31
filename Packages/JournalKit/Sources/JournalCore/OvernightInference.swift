@@ -16,6 +16,31 @@ private struct NightCluster {
     }
 }
 
+/// A stop the phone recorded (a `PlaceVisit`), as the night sees it: where, from when to
+/// when, and what reverse geocoding called it.
+public struct NightStop: Sendable, Hashable {
+    public var coordinate: Coordinate
+    public var arrival: Date
+    /// Nil while the stop is open; it then lasts until the next stop's arrival.
+    public var departure: Date?
+    public var name: String?
+    public var poiCategory: String?
+    public var locality: String?
+
+    public init(coordinate: Coordinate, arrival: Date, departure: Date? = nil,
+                name: String? = nil, poiCategory: String? = nil, locality: String? = nil) {
+        self.coordinate = coordinate; self.arrival = arrival; self.departure = departure
+        self.name = name; self.poiCategory = poiCategory; self.locality = locality
+    }
+
+    /// Reverse geocoding names a house by its street address ("31 Orawia Rd", "9371"), and
+    /// a business by its own name with a category.
+    public var isStreetAddress: Bool {
+        guard poiCategory == nil, let first = name?.trimmingCharacters(in: .whitespaces).first else { return false }
+        return first.isNumber
+    }
+}
+
 /// A nearby feature with its distance from the night's location.
 private struct Near {
     let feature: NearbyFeature
@@ -43,6 +68,12 @@ public enum OvernightInference {
     private static let lodgingKinds: Set<String> = ["tourism=hotel", "tourism=motel", "tourism=guest_house",
                                                     "tourism=hostel", "tourism=chalet", "tourism=apartment"]
     private static let waterwayKinds: Set<String> = ["waterway=river", "waterway=stream"]
+    /// Signs of a house: a home's building outline or a street address point.
+    private static let houseKinds: Set<String> = ["building=house", "building=detached", "building=semidetached_house",
+                                                  "building=terrace", "building=bungalow", "building=residential",
+                                                  "building=farm", "addr=housenumber"]
+    /// How close a house must be for the night to be in it.
+    private static let houseRangeMetres = 40.0
     /// How far each kind may be to name the night.
     private static let campRangeMetres = 150.0, lodgingRangeMetres = 100.0
     private static let riverRangeMetres = 300.0, landmarkRangeMetres = 5000.0
@@ -51,12 +82,7 @@ public enum OvernightInference {
     /// enough (moving all night, or no usable fixes).
     public static func locate(points: [TrackPoint], evening day: Date, timeZone: TimeZone)
         -> (coordinate: Coordinate, hours: Double)? {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let midnight = calendar.startOfDay(for: day)
-        guard let start = calendar.date(byAdding: .hour, value: startHour, to: midnight),
-              let nextDay = calendar.date(byAdding: .day, value: 1, to: midnight),
-              let end = calendar.date(byAdding: .hour, value: endHour, to: nextDay) else { return nil }
+        guard let (start, end) = window(evening: day, timeZone: timeZone) else { return nil }
 
         let fixes = points
             .filter { $0.horizontalAccuracy <= maxAccuracyMetres && $0.time >= start && $0.time < end }
@@ -84,9 +110,70 @@ public enum OvernightInference {
         return (best.centroid, best.hours)
     }
 
+    /// The night from the stops the phone recorded, for when it logged no fixes overnight:
+    /// a phone lying still in a lodge records a stop from evening to morning and nothing else.
+    /// Each stop counts for the part of 21:00–06:00 it covers; an open stop runs until the
+    /// next one starts, and an open last stop doesn't count (it could be still going).
+    public static func locate(stops: [NightStop], evening day: Date, timeZone: TimeZone)
+        -> (coordinate: Coordinate, hours: Double)? {
+        guard let (start, end) = window(evening: day, timeZone: timeZone) else { return nil }
+        let sorted = stops.sorted { $0.arrival < $1.arrival }
+        // Each place's spans of the window; the same stop is sometimes recorded twice, so
+        // its hours are the spans' union, not their sum.
+        var places: [(centroid: Coordinate, count: Int, spans: [(Date, Date)])] = []
+        for (i, stop) in sorted.enumerated() {
+            let next = sorted[(i + 1)...].first { $0.arrival > stop.arrival }?.arrival
+            guard let departure = stop.departure ?? next else { continue }
+            let span = (max(stop.arrival, start), min(departure, end))
+            guard span.1 > span.0 else { continue }
+            if let j = places.firstIndex(where: { $0.centroid.distance(to: stop.coordinate) <= clusterRadiusMetres }) {
+                let n = Double(places[j].count), c = places[j].centroid
+                places[j].centroid = Coordinate(latitude: (c.latitude * n + stop.coordinate.latitude) / (n + 1),
+                                                longitude: (c.longitude * n + stop.coordinate.longitude) / (n + 1))
+                places[j].count += 1
+                places[j].spans.append(span)
+            } else {
+                places.append((stop.coordinate, 1, [span]))
+            }
+        }
+        func unionHours(_ spans: [(Date, Date)]) -> Double {
+            var total = 0.0, reached = Date.distantPast
+            for (from, to) in spans.sorted(by: { $0.0 < $1.0 }) where to > reached {
+                total += to.timeIntervalSince(max(from, reached))
+                reached = to
+            }
+            return total / 3600
+        }
+        guard let best = places.map({ ($0.centroid, unionHours($0.spans)) }).max(by: { $0.1 < $1.1 }),
+              best.1 >= minHours else { return nil }
+        return (best.0, best.1)
+    }
+
+    /// The night from fixes or from stops, whichever accounts for more of it.
+    public static func locate(points: [TrackPoint], stops: [NightStop], evening day: Date, timeZone: TimeZone)
+        -> (coordinate: Coordinate, hours: Double)? {
+        let candidates = [locate(points: points, evening: day, timeZone: timeZone),
+                          locate(stops: stops, evening: day, timeZone: timeZone)].compactMap { $0 }
+        return candidates.max { $0.hours < $1.hours }
+    }
+
+    /// 21:00 on the evening of `day` to 06:00 the next morning, local time.
+    private static func window(evening day: Date, timeZone: TimeZone) -> (Date, Date)? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let midnight = calendar.startOfDay(for: day)
+        guard let start = calendar.date(byAdding: .hour, value: startHour, to: midnight),
+              let nextDay = calendar.date(byAdding: .day, value: 1, to: midnight),
+              let end = calendar.date(byAdding: .hour, value: endHour, to: nextDay) else { return nil }
+        return (start, end)
+    }
+
     /// Name the night from features near its location: a campsite, hut or lodging we are at,
-    /// else a description from the nearest river and the nearest place, bridge or peak.
-    public static func name(location: Coordinate, hours: Double, features: [NearbyFeature]) -> OvernightStay {
+    /// else, at a house (a street address, a home's outline), the town it's in; else a
+    /// description from the nearest river and the nearest place, bridge or peak. `stop` is
+    /// the recorded stop at the night's location, if there is one.
+    public static func name(location: Coordinate, hours: Double, features: [NearbyFeature],
+                            stop: NightStop? = nil) -> OvernightStay {
         let near: [Near] = features.compactMap { f in
             f.coordinate.map { Near(feature: f, coordinate: $0, metres: location.distance(to: $0)) }
         }
@@ -109,6 +196,17 @@ public enum OvernightInference {
         }
         if let n = named({ lodgingKinds.contains($0.kind) }, within: lodgingRangeMetres) {
             return stay(.lodging, n.feature.name, .named, "\(n.feature.name) is \(metres(n.metres)) m away")
+        }
+
+        // A house is never a camp, and a peak 3 km off is no way to say where it is: name the
+        // town, or ask.
+        let atAddress = stop?.isStreetAddress == true
+        if atAddress || near.contains(where: { houseKinds.contains($0.feature.kind) && $0.metres <= houseRangeMetres }) {
+            let why = atAddress ? "a street address" : "a house on the map"
+            let town = named({ $0.kind.hasPrefix("place=") }, within: landmarkRangeMetres)?.feature.name
+                ?? stop?.locality.flatMap { $0.isEmpty ? nil : $0 }
+            guard let town else { return stay(.lodging, "", .locationOnly, why) }
+            return stay(.lodging, "House in \(town)", .described, "\(why) in \(town)")
         }
 
         let river = named({ waterwayKinds.contains($0.kind) }, within: riverRangeMetres)

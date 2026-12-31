@@ -48,20 +48,24 @@ public struct OverpassProvider: FeatureProvider {
           nwr["place"~"^(village|hamlet|town|locality|suburb)$"]["name"](around:5000,\(c.latitude),\(c.longitude));
           nwr["natural"="peak"]["name"](around:5000,\(c.latitude),\(c.longitude));
           nwr["bridge"]["name"](around:3000,\(c.latitude),\(c.longitude));
+          nwr["building"~"^(house|detached|semidetached_house|terrace|bungalow|residential|farm)$"](around:40,\(c.latitude),\(c.longitude));
+          nwr["addr:housenumber"](around:40,\(c.latitude),\(c.longitude));
         );
         out center tags;
         """
     }
 
-    /// Named features within `metres`, nearest first. Unnamed ones and ones without a
-    /// coordinate are skipped: neither tells the journal anything.
+    /// Named features within `metres`, nearest first. Ones without a coordinate are skipped,
+    /// and so are unnamed ones, except houses and address points ("building=house",
+    /// "addr=housenumber"): those say a night was spent at a house, name or not.
     public func features(near c: Coordinate, within metres: Double) async throws -> [NearbyFeature] {
         let data = try await fetch(requestURL(Self.query(around: c)))
         let reply = try JSONDecoder().decode(OverpassReply.self, from: data)
 
         return reply.elements.compactMap { element -> NearbyFeature? in
-            guard let name = element.tags?.name, !name.isEmpty,
-                  let point = element.coordinate, let kind = element.kind else { return nil }
+            guard let point = element.coordinate, let kind = element.kind else { return nil }
+            let name = element.tags?.name ?? ""
+            guard !name.isEmpty || kind.hasPrefix("building=") || kind == "addr=housenumber" else { return nil }
             var distance = c.distance(to: point)
             // A river's point is the middle of a long line, which can be 20 km off; the
             // query only returns water within 300 m, so that's how far it is at most.
@@ -136,7 +140,14 @@ private struct OverpassReply: Decodable {
             let place: String?
             let natural: String?
             let bridge: String?
+            let building: String?
+            let housenumber: String?
             let wikipedia: String?
+
+            enum CodingKeys: String, CodingKey {
+                case name, tourism, waterway, place, natural, bridge, building, wikipedia
+                case housenumber = "addr:housenumber"
+            }
         }
 
         let lat: Double?
@@ -156,10 +167,10 @@ private struct OverpassReply: Decodable {
         var kind: String? {
             for (key, value) in [("tourism", tags?.tourism), ("waterway", tags?.waterway),
                                  ("place", tags?.place), ("natural", tags?.natural),
-                                 ("bridge", tags?.bridge)] {
+                                 ("bridge", tags?.bridge), ("building", tags?.building)] {
                 if let value { return "\(key)=\(value)" }
             }
-            return nil
+            return tags?.housenumber == nil ? nil : "addr=housenumber"
         }
     }
 

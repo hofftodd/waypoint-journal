@@ -126,6 +126,15 @@ public final class EnrichmentRunner {
         enqueue(for: day)
     }
 
+    /// The user named or confirmed the night: keep it, and queue the summary again, since it
+    /// says where the night was (its basis has the night's name, so it runs only if that
+    /// changed). Every answer goes through here, so the old night isn't left in the summary,
+    /// title and prompts until Update with AI.
+    public func answerNight(_ waypoint: Waypoint, for day: JournalDay) {
+        day.setOvernightByUser(waypoint)
+        enqueue(for: day)
+    }
+
     /// Queue the lookups a day needs, skipping kinds already queued for it and kinds that
     /// already ran on what the day has now (docs/plan.md, When AI runs again): opening the
     /// app doesn't redo a finished day. `requeue` (Update with AI, a new location) redoes all.

@@ -88,7 +88,7 @@ public struct DraftBuilder {
         return Report(workouts: workouts, healthChecked: HealthWorkouts.isAvailable && IntelligenceSettings.load().useHealthWorkouts)
     }
 
-    /// The night after `day`: locate from fixes 21:00–06:00, then name from nearby map data
+    /// The night after `day`: locate from fixes and stops 21:00–06:00, then name from nearby map data
     /// when online. Never replaces a confirmed night.
     func updateNight(_ day: JournalDay, in context: ModelContext) async {
         guard day.overnight?.confidence != .confirmed else { return }
@@ -98,9 +98,20 @@ public struct DraftBuilder {
             predicate: #Predicate { $0.timestamp >= nightStart && $0.timestamp < nightEnd },
             sortBy: [SortDescriptor(\.timestamp)])
         let nightPoints = ((try? context.fetch(descriptor)) ?? []).map(\.trackPoint)
-        guard let spot = OvernightInference.locate(points: nightPoints, evening: day.date, timeZone: day.timeZone) else { return }
+        // The stops count too: a phone lying still in a lodge records one stop from evening to
+        // morning and hardly a fix.
+        let stops = day.sortedVisits.compactMap { v in
+            v.arrival.map { NightStop(coordinate: v.coordinate, arrival: $0, departure: v.departure,
+                                      name: v.name, poiCategory: v.poiCategory, locality: v.locality) }
+        }
+        guard let spot = OvernightInference.locate(points: nightPoints, stops: stops, evening: day.date,
+                                                   timeZone: day.timeZone) else { return }
         let features = (try? await overpass.features(near: spot.coordinate, within: 5000)) ?? []
-        day.suggestOvernight(OvernightInference.name(location: spot.coordinate, hours: spot.hours, features: features))
+        // The stop where the night was, for its address.
+        let stop = stops.filter { $0.coordinate.distance(to: spot.coordinate) <= 150 }
+            .min { $0.coordinate.distance(to: spot.coordinate) < $1.coordinate.distance(to: spot.coordinate) }
+        day.suggestOvernight(OvernightInference.name(location: spot.coordinate, hours: spot.hours,
+                                                     features: features, stop: stop))
         // A newly located night may now line up with camp lists found earlier in the trip.
         if let trip = day.trip { TripCamps.align(trip, in: context) }
     }

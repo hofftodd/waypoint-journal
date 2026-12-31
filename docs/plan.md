@@ -224,12 +224,20 @@ or bike trip, remembering each camp is a main purpose of the journal.
 - **Locate** (`OvernightInference.locate`, pure, tested): from the device's location
   samples and visits between 21:00 on the day and 06:00 the next morning (local time),
   cluster fixes within 150 m and take the cluster with the most time; it counts if it has
-  ≥ 4 h. GPS only, so it works offline.
+  ≥ 4 h. The day's recorded stops (`NightStop`) count the same way, each for the part of
+  the window it covers (an open stop until the next one starts; duplicates once), and
+  whichever of fixes or stops holds more wins: a phone lying still in a lodge records one
+  stop from evening to morning and hardly a fix (the Hump Ridge lodges were missed for
+  that). GPS only, so it works offline.
 - **Name** (`OvernightInference.name`, pure, tested), given nearby OSM features (fetched
   when online; `FeatureProvider`): a `tourism=camp_site|camp_pitch|caravan_site` or
   `tourism=alpine_hut|wilderness_hut` within 150 m → `named` campsite or hut; a lodging
   (`tourism=hotel|motel|guest_house|hostel|chalet|apartment`) within 100 m → `named`
-  lodging; else a description from the nearest named waterway within 300 m and the nearest
+  lodging; else, at a house (the night's stop was reverse-geocoded to a street address
+  with no POI category, or a `building=house|…` or `addr:housenumber` is within 40 m),
+  "House in <place>" from the nearest `place=` within 5 km or the stop's city →
+  `described` lodging, or `locationOnly` with no town: a house is never "Camp near
+  <peak>"; else a description from the nearest named waterway within 300 m and the nearest
   named place, bridge or peak ("Camp on Shotover River, 2.1 km NE of Skippers Bridge") →
   `described`; else `locationOnly`. MapKit POIs are a second source for lodging names.
 - **Research wilderness camps** (`CampResearch`, part of Discovery): OSM rarely has river
@@ -258,6 +266,8 @@ or bike trip, remembering each camp is a main purpose of the journal.
   sheet with the spot pinned on a map, recent campsite names from the trip, and a name
   field. Unanswered nights collect in a "Needs you" list (sidebar badge). Asking works
   offline; naming from OSM catches up when online, but never overrides `confirmed`.
+  Naming or confirming the night (`EnrichmentRunner.answerNight`) queues the summary
+  again, so the title, summary and prompts stop repeating the old guess.
 - Discovery can add facts about a named campsite (facilities, booking), like any place.
 - Trip maps show each night's stay as a numbered tent or bed pin.
 

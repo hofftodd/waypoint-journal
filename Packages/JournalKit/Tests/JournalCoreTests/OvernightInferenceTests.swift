@@ -166,4 +166,95 @@ struct OvernightInferenceTests {
         #expect(stay.reason == "6.5 h here overnight; no named place nearby")
         #expect(stay.needsUser)
     }
+
+    // MARK: - Locate from stops
+
+    private func stop(_ c: Coordinate, _ from: Date, _ to: Date?, name: String? = nil,
+                      poi: String? = nil, locality: String? = nil) -> NightStop {
+        NightStop(coordinate: c, arrival: from, departure: to, name: name, poiCategory: poi, locality: locality)
+    }
+
+    @Test func locateFindsALodgeNightFromItsStopAlone() {
+        // Okaka Lodge on the Hump Ridge: one stop 20:04 to 08:09, recorded twice (once still
+        // open), and no fixes at all overnight.
+        let lodge = stop(camp, utc(20, 4), utc(8 + 24, 9))
+        let echo = stop(offset(camp, north: 20), utc(20, 4), nil)
+        let afternoon = stop(offset(camp, north: 3000), utc(15, 30), utc(15, 45))
+        let night = OvernightInference.locate(stops: [afternoon, lodge, echo], evening: utc(12), timeZone: utc)!
+        #expect(night.coordinate.distance(to: camp) < 30)
+        #expect(night.hours > 8.99 && night.hours < 9.01)   // 21:00–06:00, the echo not counted twice
+        #expect(OvernightInference.locate(points: [], stops: [lodge], evening: utc(12), timeZone: utc) != nil)
+    }
+
+    @Test func locateFromStopsNeedsFourHoursAndAnEnd() {
+        // An open last stop could still be going; an evening stop ending at 23:00 is too short.
+        #expect(OvernightInference.locate(stops: [stop(camp, utc(20), nil)], evening: utc(12), timeZone: utc) == nil)
+        #expect(OvernightInference.locate(stops: [stop(camp, utc(19), utc(23))], evening: utc(12), timeZone: utc) == nil)
+        // An open stop lasts until the next one starts.
+        let open = [stop(camp, utc(20), nil), stop(offset(camp, north: 5000), utc(7 + 24), utc(8 + 24))]
+        #expect(OvernightInference.locate(stops: open, evening: utc(12), timeZone: utc)?.hours == 9)
+    }
+
+    @Test func locateTakesFixesOrStopsWhicheverHoldsMore() {
+        // Two fixes at the lodge before the phone went quiet, then the stop that covers the night.
+        let points = fixes(at: camp, from: utc(21), hours: 0.5)
+        let lodge = stop(camp, utc(20), utc(7 + 24))
+        let night = OvernightInference.locate(points: points, stops: [lodge], evening: utc(12), timeZone: utc)!
+        #expect(night.hours == 9)
+    }
+
+    // MARK: - A night at a house
+
+    @Test func aStreetAddressIsAHouseInTownNotACamp() {
+        // The night after the Hump Ridge: a house 2 km below a named hill. Before, "Camp near Home Hill".
+        let hill = feature("natural=peak", "Home Hill", offset(camp, north: 2000))
+        let address = stop(camp, utc(18, 46), nil, name: "9371", locality: "Queenstown")
+        let stay = OvernightInference.name(location: camp, hours: 4.3, features: [hill], stop: address)
+        #expect(stay.waypoint.kind == .lodging)
+        #expect(stay.waypoint.name == "House in Queenstown")
+        #expect(stay.confidence == .described)
+        #expect(stay.reason == "4.3 h here overnight; a street address in Queenstown")
+        // A mapped place beats the address's city.
+        let village = feature("place=village", "Arthurs Point", offset(camp, east: 1500))
+        #expect(OvernightInference.name(location: camp, hours: 8, features: [hill, village], stop: address)
+            .waypoint.name == "House in Arthurs Point")
+    }
+
+    @Test func aHouseOnTheMapCountsWithoutAnAddress() {
+        let house = feature("building=house", "", offset(camp, north: 15))
+        let river = feature("waterway=river", "Shotover River", offset(camp, north: 200))
+        let town = feature("place=town", "Arrowtown", offset(camp, east: 3000))
+        let stay = OvernightInference.name(location: camp, hours: 9, features: [house, river, town])
+        #expect(stay.waypoint.name == "House in Arrowtown")
+        #expect(stay.reason == "9.0 h here overnight; a house on the map in Arrowtown")
+        // A house 100 m off is a neighbour, not the night.
+        let neighbour = feature("building=house", "", offset(camp, north: 100))
+        #expect(OvernightInference.name(location: camp, hours: 9, features: [neighbour, river, town])
+            .waypoint.name.hasPrefix("Camp on Shotover River"))
+    }
+
+    @Test func aHouseWithNoTownAsks() {
+        let hill = feature("natural=peak", "Home Hill", offset(camp, north: 2000))
+        let stay = OvernightInference.name(location: camp, hours: 6, features: [hill],
+                                           stop: stop(camp, utc(18), nil, name: "9371"))
+        #expect(stay.confidence == .locationOnly)
+        #expect(stay.waypoint.name.isEmpty)
+        #expect(stay.needsUser)
+    }
+
+    @Test func aHutStillWinsOverAnAddress() {
+        let hut = feature("tourism=wilderness_hut", "Port Craig Village Lodge", offset(camp, north: 35))
+        let stay = OvernightInference.name(location: camp, hours: 9, features: [hut],
+                                           stop: stop(camp, utc(15), nil, name: "1 Lodge Rd", locality: "Tuatapere"))
+        #expect(stay.waypoint.name == "Port Craig Village Lodge")
+        #expect(stay.confidence == .named)
+    }
+
+    @Test func onlyAnAddressWithoutACategoryIsAHouse() {
+        #expect(stop(camp, utc(0), nil, name: "31 Orawia Rd").isStreetAddress)
+        #expect(stop(camp, utc(0), nil, name: "1304A Papatotara Coast Rd").isStreetAddress)
+        #expect(!stop(camp, utc(0), nil, name: "Hump Ridge Track").isStreetAddress)
+        #expect(!stop(camp, utc(0), nil, name: "24 Hour Fitness", poi: "MKPOICategoryFitnessCenter").isStreetAddress)
+        #expect(!stop(camp, utc(0), nil).isStreetAddress)
+    }
 }
