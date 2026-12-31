@@ -26,6 +26,22 @@ public enum Units {
     public static func metres(fromFeet ft: Double) -> Double { ft * 0.3048 }
     public static func centimetres(fromInches inches: Double) -> Double { inches * 2.54 }
 
+    /// Decimals a value of `kind` gets in a sentence: whole degrees, feet or metres of
+    /// elevation, and snow depth ("3,906.7 feet" of climbing reads as false precision); one
+    /// decimal for the rest ("13.3 mi", "6.8 h", a 20.5 in trout).
+    public static func sentenceDigits(_ kind: UnitKind) -> ClosedRange<Int> {
+        switch kind {
+        case .temperature, .elevation, .snowDepth: 0...0
+        default: 0...1
+        }
+    }
+
+    /// A stored SI value as a sentence shows it: "3,907 ft", "13.3 mi".
+    public static func sentence(_ value: Double, _ kind: UnitKind, system: MeasurementSystemChoice) -> String {
+        let d = display(value, kind, system: system)
+        return "\(d.value.formatted(.number.precision(.fractionLength(sentenceDigits(kind))))) \(d.symbol)"
+    }
+
     /// Display value and unit symbol for a stored SI value.
     public static func display(_ value: Double, _ kind: UnitKind, system: MeasurementSystemChoice) -> (value: Double, symbol: String) {
         switch (kind, system) {
