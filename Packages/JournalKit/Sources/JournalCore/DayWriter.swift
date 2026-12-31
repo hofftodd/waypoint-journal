@@ -9,12 +9,13 @@ public struct DayFacts: Codable, Hashable, Sendable {
     public var weather: String?            // "Partly cloudy, 18°C / 6°C, wind 20 km/h NW"
     public var fieldLines: [String]        // "Fish caught: brown trout 52 cm on a cicada"
     public var night: String?              // "Camped at Lake Mackenzie Hut"
+    public var travel: String?             // "Drove about 3.5 h to Queenstown, 147 km away"
     public var facts: [String]             // accepted discovered facts, "label: value"
 
     public init(date: Date, activity: ActivityKind, tripPath: [String] = [], places: [String] = [], weather: String? = nil,
-                fieldLines: [String] = [], night: String? = nil, facts: [String] = []) {
+                fieldLines: [String] = [], night: String? = nil, travel: String? = nil, facts: [String] = []) {
         self.date = date; self.activity = activity; self.tripPath = tripPath; self.places = places
-        self.weather = weather; self.fieldLines = fieldLines; self.night = night; self.facts = facts
+        self.weather = weather; self.fieldLines = fieldLines; self.night = night; self.travel = travel; self.facts = facts
     }
 
     /// The facts as the prompt text.
@@ -24,6 +25,7 @@ public struct DayFacts: Codable, Hashable, Sendable {
         if !places.isEmpty { lines.append("Places: \(places.joined(separator: "; "))") }
         if let weather { lines.append("Weather: \(weather)") }
         lines += fieldLines
+        if let travel { lines.append("After the activity: \(travel)") }
         if let night { lines.append("Night: \(night)") }
         if !facts.isEmpty { lines.append("About the place (from reference pages, not from the traveller's day): " + facts.joined(separator: "; ")) }
         return lines.joined(separator: "\n")
@@ -58,6 +60,9 @@ public enum DayWriter {
     something the traveller saw, did, caught or noted. Use at most two of those facts, only \
     ones that fit the date and activity, and word them as background about the place, never \
     as the traveller's experience.
+
+    A line "After the activity" is travel at the end of the day, after the activity: mention it, \
+    so the summary doesn't read as if the activity ended where the night was.
 
     Prompts are open questions about what the traveller did that day, naming the day's own \
     places. Don't ask about things that only appear under "About the place".
@@ -113,6 +118,7 @@ public enum DayWriter {
             sentences.append(others.isEmpty ? "We spent the day around \(place)." : "We went from \(place) to \(others.joined(separator: ", ")).")
         }
         if let w = facts.weather { sentences.append("Weather: \(w).") }
+        if let t = facts.travel { sentences.append("\(t).") }
         if let n = facts.night { sentences.append("\(n).") }
         let prompts: [String] = switch facts.activity {
         case .home: ["What was the best part of today?", "What's on your mind?"]

@@ -473,6 +473,7 @@ public extension DayFacts {
             ? "Stayed at \($0.waypoint.name)" : nil }
         self.init(date: day.date, activity: day.activity, tripPath: day.trip?.path.map(\.name) ?? [],
                   places: PlaceNames.places(day.activityVisits.compactMap(\.name)), weather: weather, fieldLines: lines, night: night,
+                  travel: day.travelAfter(system: system),
                   facts: day.discoveredFacts.filter { $0.status == .accepted }.map { "\($0.label): \($0.value)" })
     }
 }

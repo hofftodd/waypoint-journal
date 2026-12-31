@@ -267,6 +267,27 @@ public final class JournalDay {
         }
     }
 
+    /// The trip that ended the day after its activity ("Drove about 3.5 h to Jed's House,
+    /// 147 km away"), or nil (`DayTravel`). Synced data only, so every device agrees.
+    public func travelAfter(system: MeasurementSystemChoice = .metric) -> String? {
+        let stops = sortedVisits.compactMap { v in
+            v.arrival.map { DayTravel.Stop(coordinate: v.coordinate, arrival: $0, departure: v.departure,
+                                           place: v.locality.flatMap { $0.isEmpty ? nil : $0 } ?? v.name) }
+        }
+        let night = overnight.flatMap { stay -> (name: String, coordinate: Coordinate)? in
+            guard stay.confidence >= .described, !stay.waypoint.name.isEmpty,
+                  let c = stay.waypoint.coordinate else { return nil }
+            return (stay.waypoint.name, c)
+        }
+        // Only ski days save their spans; for the rest the track's own time is the activity's
+        // (the Hump Ridge's last track ends at the car park, before the drive).
+        let spans = ActivitySpan.saved(kind: activity, track: trackSummary)
+            ?? trackSummary.flatMap { t in
+                t.start.flatMap { start in t.end.flatMap { end in end > start ? [DateInterval(start: start, end: end)] : nil } }
+            }
+        return DayTravel.after(spans: spans, stops: stops, night: night, system: system)
+    }
+
     /// Whether a photo taken at `time` belongs in the entry (see `activityVisits`).
     public func keepsPhoto(takenAt time: Date?) -> Bool {
         guard let spans = ActivitySpan.saved(kind: activity, track: trackSummary), let time else { return true }

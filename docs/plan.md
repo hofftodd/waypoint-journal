@@ -390,7 +390,12 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   the day's facts as structured text, writes a title, a 3–5 sentence summary, and 2–3
   writing prompts specific to the day ("What finally worked on the Shotover?"). If the
   model isn't available, `JournalCore` templates write a plain summary and generic prompts.
-  The summary is never written into the user's entry.
+  The summary is never written into the user's entry. When the day ended 50 km or more
+  from where its activity finished (`DayTravel`, from synced stops: after the activity's
+  spans, or a hike's or ride's own track time), the facts get "After the activity: Drove
+  about 3.5 h to Jed's House, 147 km away", so a summary doesn't read as if the walk ended
+  where the night was. Hours are on the move, less stops on the way; the distance is a
+  straight line; "Drove" between 20 and 150 km/h, else "Travelled".
 
 ## Writing
 
@@ -555,7 +560,7 @@ changes:
 | Water, snow | the day moves, the activity changes, or the day ends |
 | Research | the day moves, the activity changes, or a track arrives (a watch workout) |
 | Trail | the activity changes, or the track's length (whole km) |
-| Summary | any of those, the track's length (whole km), the stops, the night, weather or the trail arriving |
+| Summary | any of those, the track's length (whole km), the stops, the night, weather, the trail arriving, or a drive at the end of the day |
 | Activity | the day moves, the track, the stops, or the day ends |
 
 The record is synced, so the Mac doesn't redo what the phone did. Update with AI and setting
