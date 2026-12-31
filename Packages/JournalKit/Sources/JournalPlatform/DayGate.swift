@@ -110,7 +110,12 @@ public enum DayGate {
             return nil
         }
         #if os(iOS)
-        let interval = Calendar.current.dateInterval(of: .day, for: date)!
+        // The day as it was where the user was: a date before a long flight is a day in the
+        // time zone left behind, not this one (build 118 made Oregon's days on Auckland time).
+        let timeZone = timeZone(for: date, in: context)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let interval = calendar.dateInterval(of: .day, for: TimeZoneGuess.noon(of: DayKey.of(date), in: timeZone) ?? date)!
         let evidence = await evidence(for: interval, full: full, in: context)
         // An entry may have arrived while Health and Photos were asked.
         if let existing = DayStore.existingDay(for: date, in: context) { return existing }
@@ -120,7 +125,9 @@ public enum DayGate {
             return make(date, in: context)
         case .ask(let seen, let place):
             log.info("Asking about \(interval.start.formatted(date: .abbreviated, time: .omitted)): \(seen)")
-            DayQuestions.shared.ask(DayCandidate(date: interval.start, seen: seen, latitude: place?.latitude, longitude: place?.longitude))
+            // By the date as read here, which is how questions are matched and answered.
+            DayQuestions.shared.ask(DayCandidate(date: Calendar.current.startOfDay(for: date), seen: seen,
+                                                 latitude: place?.latitude, longitude: place?.longitude))
             return nil
         case .none:
             return nil
@@ -131,12 +138,51 @@ public enum DayGate {
         #endif
     }
 
-    /// Makes the entry for `date` with the stops logged for it.
+    /// Makes the entry for `date` with the stops logged for it, as a day where the user was.
     static func make(_ date: Date, in context: ModelContext) -> JournalDay {
-        let day = DayStore.day(for: date, in: context)
+        DismissedDays.remove(date)
+        let day = DayStore.day(for: date, in: timeZone(for: date, in: context), context: context)
         attachLoggedStops(to: day, in: context)
         DayQuestions.shared.remove(date)
         return day
+    }
+
+    // MARK: Time zones
+
+    private static let seenTimeZonesKey = "seenTimeZones"
+
+    /// Notes the time zone the device is in now, so a later guess can choose it again after
+    /// a flight even before any entry was made there.
+    public static func noteTimeZone() {
+        var seen = UserDefaults.standard.stringArray(forKey: seenTimeZonesKey) ?? []
+        let now = TimeZone.current.identifier
+        guard !seen.contains(now) else { return }
+        seen = (seen + [now]).suffix(20).map { $0 }
+        UserDefaults.standard.set(seen, forKey: seenTimeZonesKey)
+    }
+
+    /// The time zone the user was in on `date` (a date here and now), from where the phone
+    /// was during it (`TimeZoneGuess`); this one when nothing says otherwise or the best fit
+    /// is only a few hours off.
+    static func timeZone(for date: Date, in context: ModelContext) -> TimeZone {
+        let here = TimeZone.current
+        guard let around = Calendar.current.dateInterval(of: .day, for: date) else { return here }
+        let (start, end) = (around.start, around.end)
+        var fetch = FetchDescriptor<LocationSample>(predicate: #Predicate { $0.timestamp >= start && $0.timestamp < end },
+                                                    sortBy: [SortDescriptor(\.timestamp)])
+        fetch.fetchLimit = 500
+        let longitudes = ((try? context.fetch(fetch)) ?? []).map(\.trackPoint.coordinate.longitude)
+            + loggedStops.filter { around.contains($0.time) }.map(\.longitude)
+        guard !longitudes.isEmpty else { return here }
+        let longitude = longitudes.sorted()[longitudes.count / 2]
+        let known = ((try? context.fetch(FetchDescriptor<JournalDay>())) ?? []).map(\.timeZoneID)
+            + (UserDefaults.standard.stringArray(forKey: seenTimeZonesKey) ?? [])
+        let candidates = [here] + Set(known).compactMap(TimeZone.init(identifier:)).sorted { $0.identifier < $1.identifier }
+        let middle = around.start.addingTimeInterval(around.duration / 2)
+        guard let best = TimeZoneGuess.choose(longitude: longitude, at: middle, candidates: candidates),
+              TimeZoneGuess.differ(best, here, at: middle) else { return here }
+        log.info("\(date.formatted(date: .abbreviated, time: .omitted)) was spent in \(best.identifier, privacy: .public), not here")
+        return best
     }
 
     // MARK: Days missed while the app was closed
