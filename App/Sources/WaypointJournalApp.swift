@@ -65,6 +65,9 @@ struct WaypointJournalApp: App {
                     .keyboardShortcut("n")
                 Button("New Trip") { NotificationCenter.default.post(name: .newTrip, object: nil) }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
+                Divider()
+                Button("Update All Days with AI") { Task { await model.updateAllDays() } }
+                    .disabled(model.updatingAll != nil)
             }
         }
         #if os(macOS)

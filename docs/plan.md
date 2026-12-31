@@ -224,12 +224,20 @@ or bike trip, remembering each camp is a main purpose of the journal.
 - **Locate** (`OvernightInference.locate`, pure, tested): from the device's location
   samples and visits between 21:00 on the day and 06:00 the next morning (local time),
   cluster fixes within 150 m and take the cluster with the most time; it counts if it has
-  ≥ 4 h. GPS only, so it works offline.
+  ≥ 4 h. The day's recorded stops (`NightStop`) count the same way, each for the part of
+  the window it covers (an open stop until the next one starts; duplicates once), and
+  whichever of fixes or stops holds more wins: a phone lying still in a lodge records one
+  stop from evening to morning and hardly a fix (the Hump Ridge lodges were missed for
+  that). GPS only, so it works offline.
 - **Name** (`OvernightInference.name`, pure, tested), given nearby OSM features (fetched
   when online; `FeatureProvider`): a `tourism=camp_site|camp_pitch|caravan_site` or
   `tourism=alpine_hut|wilderness_hut` within 150 m → `named` campsite or hut; a lodging
   (`tourism=hotel|motel|guest_house|hostel|chalet|apartment`) within 100 m → `named`
-  lodging; else a description from the nearest named waterway within 300 m and the nearest
+  lodging; else, at a house (the night's stop was reverse-geocoded to a street address
+  with no POI category, or a `building=house|…` or `addr:housenumber` is within 40 m),
+  "House in <place>" from the nearest `place=` within 5 km or the stop's city →
+  `described` lodging, or `locationOnly` with no town: a house is never "Camp near
+  <peak>"; else a description from the nearest named waterway within 300 m and the nearest
   named place, bridge or peak ("Camp on Shotover River, 2.1 km NE of Skippers Bridge") →
   `described`; else `locationOnly`. MapKit POIs are a second source for lodging names.
 - **Research wilderness camps** (`CampResearch`, part of Discovery): OSM rarely has river
@@ -258,6 +266,8 @@ or bike trip, remembering each camp is a main purpose of the journal.
   sheet with the spot pinned on a map, recent campsite names from the trip, and a name
   field. Unanswered nights collect in a "Needs you" list (sidebar badge). Asking works
   offline; naming from OSM catches up when online, but never overrides `confirmed`.
+  Naming or confirming the night (`EnrichmentRunner.answerNight`) queues the summary
+  again, so the title, summary and prompts stop repeating the old guess.
 - Discovery can add facts about a named campsite (facilities, booking), like any place.
 - Trip maps show each night's stay as a numbered tent or bed pin.
 
@@ -380,7 +390,12 @@ displayImage (2000 px, external storage), score, order, accepted; relationships
   the day's facts as structured text, writes a title, a 3–5 sentence summary, and 2–3
   writing prompts specific to the day ("What finally worked on the Shotover?"). If the
   model isn't available, `JournalCore` templates write a plain summary and generic prompts.
-  The summary is never written into the user's entry.
+  The summary is never written into the user's entry. When the day ended 50 km or more
+  from where its activity finished (`DayTravel`, from synced stops: after the activity's
+  spans, or a hike's or ride's own track time), the facts get "After the activity: Drove
+  about 3.5 h to Jed's House, 147 km away", so a summary doesn't read as if the walk ended
+  where the night was. Hours are on the move, less stops on the way; the distance is a
+  straight line; "Drove" between 20 and 150 km/h, else "Travelled".
 
 ## Writing
 
@@ -545,7 +560,7 @@ changes:
 | Water, snow | the day moves, the activity changes, or the day ends |
 | Research | the day moves, the activity changes, or a track arrives (a watch workout) |
 | Trail | the activity changes, or the track's length (whole km) |
-| Summary | any of those, the track's length (whole km), the stops, the night, weather or the trail arriving |
+| Summary | any of those, the track's length (whole km), the stops, the night, weather, the trail arriving, or a drive at the end of the day |
 | Activity | the day moves, the track, the stops, or the day ends |
 
 The record is synced, so the Mac doesn't redo what the phone did. Update with AI and setting

@@ -146,6 +146,22 @@ struct SearchProvidersTests {
         #expect(found.allSatisfy { ($0.distanceMetres ?? 0) <= 2_000 })
     }
 
+    // A night at a house: the house and its address point come back unnamed, and still count;
+    // an unnamed river doesn't. A hut that's also a building stays a hut.
+    @Test func overpassKeepsUnnamedHousesForTheNight() async throws {
+        let provider = OverpassProvider(http: InlineHTTPClient(body: """
+        {"elements":[
+          {"type":"way","id":1,"center":{"lat":-45.06030,"lon":168.54930},"tags":{"building":"house"}},
+          {"type":"node","id":2,"lat":-45.06031,"lon":168.54925,"tags":{"addr:housenumber":"12","addr:street":"Any Rd"}},
+          {"type":"way","id":3,"center":{"lat":-45.06040,"lon":168.54940},"tags":{"waterway":"stream"}},
+          {"type":"way","id":4,"center":{"lat":-45.06100,"lon":168.55000},"tags":{"name":"Okaka Lodge","tourism":"alpine_hut","building":"yes"}}
+        ]}
+        """))
+        let found = try await provider.features(near: Coordinate(latitude: -45.0603, longitude: 168.5493), within: 5_000)
+        #expect(Set(found.map(\.kind)) == ["building=house", "addr=housenumber", "tourism=alpine_hut"])
+        #expect(found.first { $0.kind == "tourism=alpine_hut" }?.name == "Okaka Lodge")
+    }
+
     // The Rogue at Grave Creek: the river's own point is the middle of a line 20 km long.
     @Test func overpassKeepsARiverWhoseMiddleIsFarAway() async throws {
         let provider = OverpassProvider(http: InlineHTTPClient(body: """
@@ -196,18 +212,19 @@ struct SearchProvidersTests {
         #expect(found.first?.wikipedia == "en:Nugget Point")
     }
 
-    @Test func overpassQueryCoversTheFiveFeatureGroups() {
+    @Test func overpassQueryCoversTheSevenFeatureGroups() {
         let ql = OverpassProvider.query(around: twelveMileDelta)
 
         #expect(ql.hasPrefix("[out:json][timeout:25];"))
         #expect(ql.hasSuffix("out center tags;"))
-        #expect(ql.components(separatedBy: ";").filter { $0.contains("around:") }.count == 5)
-        for radius in ["around:300", "around:2000", "around:5000", "around:3000"] {
+        #expect(ql.components(separatedBy: ";").filter { $0.contains("around:") }.count == 7)
+        for radius in ["around:300", "around:2000", "around:5000", "around:3000", "around:40"] {
             #expect(ql.contains(radius), "missing the \(radius) group")
         }
         #expect(ql.contains(#""waterway"~"^(river|stream)$""#))
         #expect(ql.contains("camp_site") && ql.contains("wilderness_hut") && ql.contains("apartment"))
         #expect(ql.contains(#""natural"="peak""#) && ql.contains(#""bridge""#))
+        #expect(ql.contains(#""building"~"^(house|"#) && ql.contains(#""addr:housenumber""#))
         #expect(ql.contains("-45.0671,168.5448"))
     }
 

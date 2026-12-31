@@ -40,6 +40,19 @@ struct SettingsView: View {
                 Text(model.syncEnabled ? "Since the app opened. Changes go to your other devices while the app is open." : "Sign in to iCloud to sync this journal with your other devices.")
             }
 
+            Section {
+                Button("Update All Days with AI", systemImage: "sparkles") { Task { await model.updateAllDays() } }
+                    .disabled(model.updatingAll != nil)
+                if let progress = model.updatingAll {
+                    ProgressView("Queueing \(progress.done) of \(progress.total) days",
+                                 value: Double(progress.done), total: Double(max(progress.total, 1)))
+                }
+            } header: {
+                Text("Journal")
+            } footer: {
+                Text("Finds each day's night again and redoes its weather, trail, research, title, summary and prompts. Activities, your writing and anything you've entered are kept. The lookups take a while; they carry on in the background.")
+            }
+
             if HealthWorkouts.isAvailable {
                 Section {
                     Toggle("Use workouts from Apple Health", isOn: $settings.useHealthWorkouts)

@@ -23,6 +23,8 @@ public extension JournalDay {
         default:   // the summary: everything it writes from
             [place, activity.rawValue, track, "\(activityVisits.count) stops",
              overnight?.waypoint.name ?? "-", conditions.weather == nil ? "no weather" : "weather", trailName ?? "-", over]
+                // Only when there is one, so a day without a drive after keeps the basis it had.
+                + (travelAfter().map { [$0] } ?? [])
         }
         return parts.joined(separator: " · ")
     }

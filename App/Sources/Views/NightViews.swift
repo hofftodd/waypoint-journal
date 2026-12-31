@@ -41,6 +41,7 @@ struct NightSection: View {
 /// "Where did you camp last night?": the spot on a map, recent names, a name field.
 struct NightSheet: View {
     @Bindable var day: JournalDay
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var kind: WaypointKind = .campsite
@@ -76,7 +77,7 @@ struct NightSheet: View {
                 if let stay, stay.needsConfirmation {
                     Section {
                         Button("Yes, \(stay.waypoint.name)", systemImage: "checkmark.circle") {
-                            day.setOvernightByUser(stay.waypoint)
+                            model.enrichment.answerNight(stay.waypoint, for: day)
                             dismiss()
                         }
                     } header: {
@@ -109,7 +110,7 @@ struct NightSheet: View {
                     Button("Save") {
                         var w = stay?.waypoint ?? Waypoint(kind: kind)
                         w.kind = kind; w.name = name; w.notes = notes
-                        day.setOvernightByUser(w)
+                        model.enrichment.answerNight(w, for: day)
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

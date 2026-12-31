@@ -21,6 +21,8 @@ final class AppModel {
     let syncEnabled: Bool
     let sync = SyncMonitor()
     @ObservationIgnored private var fillingMissedDays = false
+    /// Update All Days with AI's progress, while it's queueing.
+    private(set) var updatingAll: (done: Int, total: Int)?
     /// Set by the welcome screen; nothing asks for a permission before it.
     var onboarded = UserDefaults.standard.bool(forKey: "onboardingDone") {
         didSet { UserDefaults.standard.set(onboarded, forKey: "onboardingDone") }
@@ -80,6 +82,29 @@ final class AppModel {
         let builder = DraftBuilder(container: container, enrichment: enrichment)
         for day in await DayGate.backfill(in: container.mainContext) { await builder.build(day) }
         await DayQuestions.shared.namePlaces()
+    }
+
+    /// Update All Days with AI: every day with an activity gets its night found again (from
+    /// fixes on the phone, from stops anywhere) and its lookups, research and summary redone,
+    /// as Update with AI does after its draft. The activity and the track's and workouts'
+    /// numbers are kept: the Mac has no workouts or fixes to redo them from. The lookups run
+    /// through the queue afterwards, so they carry on after this returns.
+    func updateAllDays() async {
+        guard updatingAll == nil else { return }
+        let context = container.mainContext
+        let days = ((try? context.fetch(FetchDescriptor<JournalDay>(sortBy: [SortDescriptor(\.date)]))) ?? [])
+            .filter { $0.activity != .home }
+        updatingAll = (0, days.count)
+        defer { updatingAll = nil }
+        let builder = DraftBuilder(container: container, enrichment: enrichment)
+        for (index, day) in days.enumerated() {
+            await builder.refreshNight(day)
+            day.discoveryApproved = true
+            enrichment.requeue(for: day)
+            updatingAll = (index + 1, days.count)
+        }
+        try? context.save()
+        await enrichment.runDue()
     }
 
     /// Drafts a day the user just said yes to.

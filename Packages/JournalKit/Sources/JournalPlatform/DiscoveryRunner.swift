@@ -65,7 +65,8 @@ public struct DiscoveryRunner {
         // 2. Gather
         let features: [NearbyFeature]
         do {
-            features = try await overpass.features(near: coordinate, within: 5000)
+            // Houses come back unnamed, for the night; research wants only named places.
+            features = try await overpass.features(near: coordinate, within: 5000).filter { !$0.name.isEmpty }
         } catch is CancellationError {
             throw CancellationError()
         } catch {
