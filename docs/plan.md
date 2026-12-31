@@ -496,6 +496,18 @@ trip's next open date, and the device's lists of decided, made and deleted dates
 it. Before, reaching New Zealand made a second entry for every recent Oregon day (an
 Oregon midnight is outside Auckland's same date) and the merge couldn't see they matched.
 
+### Time zones
+
+A day is made in the time zone the user was in that day, not the one the phone is in now
+(`DayGate.timeZone(for:)`): from the phone's fixes and logged stops during the date, the
+known zone (the journal's, and those the device has been in, `noteTimeZone`) whose clock
+best fits the longitude (`TimeZoneGuess`: the sun moves 15° an hour; acted on only for a
+difference of 3 hours or more). Build 118, on reaching New Zealand and again in Fiji, made a
+month of Oregon days on Auckland or Fiji time, each a day late and four of them copies.
+`TimeZoneRepair` runs once on the iPhone: each entry goes into the zone that fits where it
+was (its own place, or the nearest entry in time with one), copies merge, and moved days are
+drafted again from Apple Health and the phone's fixes before their lookups are redone.
+
 
 - Always: `CLLocationManager` visit monitoring + significant-change updates → `LocationSample`
   and `PlaceVisit`. Low battery cost; needs "Always" authorization, asked for after the user

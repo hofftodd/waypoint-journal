@@ -45,10 +45,12 @@ final class AppModel {
         recorder.stopAtBattery = settings.stopRecordingAtBattery
         DeviceData.pruneLocationSamples(in: container.mainContext)
         DayDuplicates.merge(in: container.mainContext)
+        DayGate.noteTimeZone()
         queueRecentDays()
         queueSummariesForNewWriter()
         Task {
             await HealthWorkouts.requestAuthorization()   // asks once; silent after that
+            await repairTimeZones()
             await buildRecentDrafts()
             await enrichment.runDue()
             await scheduleNightPrompts()
@@ -61,6 +63,28 @@ final class AppModel {
         let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
         let days = (try? container.mainContext.fetch(FetchDescriptor<JournalDay>(predicate: #Predicate { $0.date >= since }))) ?? []
         for day in days { enrichment.enqueue(for: day) }
+    }
+
+    /// Once, on the iPhone: entries build 118 made on the wrong time zone are put back where
+    /// they happened (`TimeZoneRepair`), copies folded into the originals, and each moved day
+    /// drafted again from its real hours (Apple Health and the phone's fixes, so the rides
+    /// that came out empty get their workouts) before its lookups and summary are redone. The
+    /// Mac has neither, and gets the corrected days through iCloud.
+    private func repairTimeZones() async {
+        #if os(iOS)
+        let key = "timeZoneRepair1"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        let context = container.mainContext
+        let moved = TimeZoneRepair.run(in: context)
+        guard !moved.isEmpty else { return }
+        DayDuplicates.merge(in: context)
+        let builder = DraftBuilder(container: container, enrichment: enrichment)
+        for day in moved where !day.isDeleted && day.modelContext != nil {
+            await builder.build(day)
+            enrichment.requeue(for: day)
+        }
+        #endif
     }
 
     /// Once per writer version (`DayWriter.basisVersion`): queue every day, so summaries written

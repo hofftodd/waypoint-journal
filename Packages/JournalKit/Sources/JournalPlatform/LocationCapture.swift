@@ -207,10 +207,15 @@ public enum DayStore {
         return findOrCreate(date, in: context)
     }
 
-    /// The day for `date` if there is one; never creates it. `DayGate` decides that.
-    /// The entry for `date` (a date here and now), matched by its date where it happened
-    /// (`DayKey`): after a flight across the date line an entry's midnight can be a day off
-    /// from this device's.
+    /// The new entry for `date` (a date here and now) as a day in `timeZone`, where the user
+    /// was that day, or the one there is. For `DayGate`, which decided it gets one.
+    static func day(for date: Date, in timeZone: TimeZone, context: ModelContext) -> JournalDay {
+        findOrCreate(date, timeZone: timeZone, in: context)
+    }
+
+    /// The entry for `date` (a date here and now) if there is one; never creates it (`DayGate`
+    /// decides that). Matched by its date where it happened (`DayKey`): after a flight across
+    /// the date line an entry's midnight can be a day off from this device's.
     public static func existingDay(for date: Date, in context: ModelContext) -> JournalDay? {
         let key = DayKey.of(date)
         // Every time zone's midnight for this date lies within a day and a half of ours.
@@ -220,9 +225,11 @@ public enum DayStore {
         return near.first { $0.dayKey == key }
     }
 
-    private static func findOrCreate(_ date: Date, in context: ModelContext) -> JournalDay {
+    private static func findOrCreate(_ date: Date, timeZone: TimeZone = .current, in context: ModelContext) -> JournalDay {
         if let existing = existingDay(for: date, in: context) { return existing }
-        let day = JournalDay(date: date)
+        // The same calendar date, as a day where the user was.
+        let at = TimeZoneGuess.noon(of: DayKey.of(date), in: timeZone) ?? date
+        let day = JournalDay(date: at, timeZone: timeZone)
         context.insert(day)
         MadeDays.add(date)
         let roots = (try? context.fetch(FetchDescriptor<Trip>(predicate: #Predicate { $0.parent == nil }))) ?? []
