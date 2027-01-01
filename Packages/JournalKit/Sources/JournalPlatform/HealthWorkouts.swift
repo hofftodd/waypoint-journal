@@ -48,7 +48,10 @@ public enum HealthWorkouts {
         let predicate = HKQuery.predicateForSamples(withStart: interval.start, end: interval.end)
         let query = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [SortDescriptor(\.startDate)])
         guard let workouts = try? await query.result(for: store) else { return [] }
-        return workouts.map { signal(for: $0, hasRoute: false) }
+        // Whether each has a route, without reading it: "went somewhere" depends on it.
+        var signals: [WorkoutSignal] = []
+        for workout in workouts { signals.append(signal(for: workout, hasRoute: await hasRoute(workout))) }
+        return signals
         #else
         return []
         #endif
@@ -90,6 +93,12 @@ public enum HealthWorkouts {
     }
 
     #if canImport(HealthKit)
+    private static func hasRoute(_ workout: HKWorkout) async -> Bool {
+        let query = HKSampleQueryDescriptor(predicates: [.workoutRoute(HKQuery.predicateForObjects(from: workout))],
+                                            sortDescriptors: [], limit: 1)
+        return !((try? await query.result(for: store)) ?? []).isEmpty
+    }
+
     private static func route(of workout: HKWorkout) async -> [CLLocation] {
         let query = HKSampleQueryDescriptor(predicates: [.workoutRoute(HKQuery.predicateForObjects(from: workout))],
                                             sortDescriptors: [])
@@ -126,7 +135,8 @@ public enum HealthWorkouts {
             activeEnergyKcal: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()),
             averageHeartRate: heart?.averageQuantity()?.doubleValue(for: bpm),
             maxHeartRate: heart?.maximumQuantity()?.doubleValue(for: bpm),
-            source: workout.sourceRevision.source.name, hasRoute: hasRoute)
+            source: workout.sourceRevision.source.name, hasRoute: hasRoute,
+            isIndoor: (workout.metadata?[HKMetadataKeyIndoorWorkout] as? NSNumber)?.boolValue)
     }
 
     /// Workout type → activity module (walks are narrowed in `signal`). Types with no

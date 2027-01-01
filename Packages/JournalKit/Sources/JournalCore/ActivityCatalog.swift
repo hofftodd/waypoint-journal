@@ -104,6 +104,7 @@ public enum ActivityCatalog {
         case .biking:
             return [
                 FieldSpec("biking.route", "Route", .text, source: .trailName, section: "Ride"),
+                FieldSpec("biking.indoor", "Indoor", .toggle, source: .indoorWorkout, section: "Ride"),
                 FieldSpec("biking.bike", "Bike", .choice(["Road", "Gravel", "Mountain", "E-bike", "Touring", "Hybrid"]), section: "Ride"),
                 FieldSpec("biking.surface", "Surface", .choice(["Paved", "Gravel", "Singletrack", "Mixed"]), section: "Ride"),
                 FieldSpec("biking.distance", "Distance", .number(.distance), source: .trackDistance, section: "Ride"),

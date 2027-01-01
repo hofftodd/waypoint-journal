@@ -122,7 +122,7 @@ public enum DayWorthiness {
     /// Workouts that could make a day: 20 minutes or more, of a kind the journal has.
     /// With `outdoor`, only one with a route (an indoor session earlier doesn't hide a hike later).
     static func journalWorkout(_ e: DayEvidence, outdoor: Bool = false) -> WorkoutSignal? {
-        e.workouts.first { $0.durationSeconds >= 20 * 60 && $0.kind != nil && (!outdoor || $0.hasRoute) }
+        e.workouts.first { $0.durationSeconds >= 20 * 60 && $0.kind != nil && (!outdoor || ($0.hasRoute && !$0.wasIndoors)) }
     }
 
     public static func verdict(_ e: DayEvidence) -> DayVerdict {
@@ -130,7 +130,8 @@ public enum DayWorthiness {
         // Without a home there's no telling a day out from a day in, so only trips and
         // workouts count. The phone learns home after a few nights.
         guard let home = e.home else {
-            if let w = journalWorkout(e) { return .entry("\(w.name) workout") }
+            // Only one that went somewhere: an indoor ride makes a day at home, wherever home is.
+            if let w = journalWorkout(e, outdoor: true) { return .entry("\(w.name) workout") }
             return .none
         }
         let isRoutine = { (c: Coordinate) in

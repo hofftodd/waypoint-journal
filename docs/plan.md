@@ -431,8 +431,14 @@ gives one of three verdicts:
 - **Workouts** count only when they went somewhere: one with a route, on a day that went 5 km
   or more from home outside routine places. On a work day (an hour or more at a routine
   place that isn't home) it has to reach as far as a day out starts, so a ride to the
-  office doesn't make an entry. Indoor workouts (no route) never do. Before home is known,
-  any such workout still makes an entry.
+  office doesn't make an entry. Indoor workouts never do, home known or not: this is a
+  travel and outdoor adventure log, not an exercise log (Apple Health keeps that). Indoors
+  is Health's indoor flag, or, when the recording app didn't set it, no route and no
+  distance (`WorkoutSignal.wasIndoors`). Build 118, with no home yet in New Zealand, made
+  three trainer rides entries; one got a summary about riding through flurries.
+- **A day with only indoor workouts** that the user makes anyway gets the activity's
+  Indoor switch on (biking: `biking.indoor`); its summary leaves out the weather, and
+  switching it redoes the summary.
 - **Fixes** less accurate than 200 m don't count, so a cell-tower guess can't turn a day at
   home into a trip.
 - **A day out starts** at 15 km from home, or half as far again as the user's usual reach

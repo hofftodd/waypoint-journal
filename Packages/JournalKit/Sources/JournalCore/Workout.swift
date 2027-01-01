@@ -19,14 +19,18 @@ public struct WorkoutSignal: Codable, Hashable, Sendable {
     /// The app or device that recorded it, e.g. "Workout" or "Strava".
     public var source: String?
     public var hasRoute: Bool
+    /// Apple Health's indoor flag, when the recording app set it (a trainer ride, a
+    /// treadmill); nil when it didn't say.
+    public var isIndoor: Bool?
 
     public init(kind: ActivityKind?, name: String, start: Date, end: Date, distanceMetres: Double? = nil,
                 elevationGainMetres: Double? = nil, activeEnergyKcal: Double? = nil, averageHeartRate: Double? = nil,
-                maxHeartRate: Double? = nil, source: String? = nil, hasRoute: Bool = false) {
+                maxHeartRate: Double? = nil, source: String? = nil, hasRoute: Bool = false, isIndoor: Bool? = nil) {
         self.kind = kind; self.name = name; self.start = start; self.end = end
         self.distanceMetres = distanceMetres; self.elevationGainMetres = elevationGainMetres
         self.activeEnergyKcal = activeEnergyKcal; self.averageHeartRate = averageHeartRate
         self.maxHeartRate = maxHeartRate; self.source = source; self.hasRoute = hasRoute
+        self.isIndoor = isIndoor
     }
 
     public var durationSeconds: Double { end.timeIntervalSince(start) }
@@ -43,6 +47,12 @@ public struct WorkoutSignal: Codable, Hashable, Sendable {
 }
 
 /// The day's workouts of one activity added together, for the activity's fields.
+public extension WorkoutSignal {
+    /// Indoors: Health says so, or, when it doesn't say, there's neither a route nor a
+    /// distance (an outdoor ride from an app that keeps no route still has its distance).
+    var wasIndoors: Bool { isIndoor ?? (!hasRoute && (distanceMetres ?? 0) == 0) }
+}
+
 public struct WorkoutTotals: Hashable, Sendable {
     public var count: Int
     public var durationSeconds: Double
@@ -52,6 +62,8 @@ public struct WorkoutTotals: Hashable, Sendable {
     /// Weighted by each workout's duration.
     public var averageHeartRate: Double?
     public var maxHeartRate: Double?
+    /// Every one of them was indoors (`WorkoutSignal.wasIndoors`).
+    public var indoors: Bool
 
     /// Totals of the workouts that count toward `kind` (`WorkoutSignal.counts(toward:)`);
     /// nil when there are none.
@@ -72,5 +84,6 @@ public struct WorkoutTotals: Hashable, Sendable {
         averageHeartRate = heartSeconds > 0
             ? withHeart.map { $0.averageHeartRate! * $0.durationSeconds }.reduce(0, +) / heartSeconds : nil
         maxHeartRate = matching.compactMap(\.maxHeartRate).max()
+        indoors = matching.allSatisfy(\.wasIndoors)
     }
 }

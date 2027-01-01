@@ -290,6 +290,13 @@ public final class JournalDay {
         return DayTravel.after(spans: spans, stops: stops, night: night, system: system)
     }
 
+    /// The activity's Indoor field is on (the app found only indoor workouts, or the user said so).
+    public var isIndoor: Bool {
+        ActivityCatalog.fields(for: activity).contains { spec in
+            spec.source == .indoorWorkout && fields[spec.id] == .bool(true)
+        }
+    }
+
     /// Whether a photo taken at `time` belongs in the entry (see `activityVisits`).
     public func keepsPhoto(takenAt time: Date?) -> Bool {
         guard let spans = ActivitySpan.saved(kind: activity, track: trackSummary), let time else { return true }
