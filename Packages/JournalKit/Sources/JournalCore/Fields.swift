@@ -36,6 +36,9 @@ public enum FieldSource: String, Codable, Hashable, Sendable {
     case tourLaps, skinVertical, skinTime, tourDescent
     // Apple Health workouts
     case averageHeartRate, activeEnergy
+    /// Whether the day's workouts were indoors (a trainer, a gym): the summary leaves the
+    /// weather out.
+    case indoorWorkout
 }
 
 public struct FieldSpec: Codable, Hashable, Sendable, Identifiable {

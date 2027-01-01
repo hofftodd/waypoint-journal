@@ -154,6 +154,7 @@ public struct DraftBuilder {
             case .movingTime: totals.durationSeconds > 0 ? .number(totals.durationSeconds) : nil
             case .averageHeartRate: totals.averageHeartRate.map { .integer(Int($0.rounded())) }
             case .activeEnergy: totals.activeEnergyKcal.map { .integer(Int($0.rounded())) }
+            case .indoorWorkout: totals.indoors ? .bool(true) : nil
             default: nil
             }
             if let v { values.setAutomatically(spec.id, v) }

@@ -56,6 +56,8 @@ struct DayView: View {
             if ProcessInfo.processInfo.arguments.contains("-pressUpdate") { await updateNow() }
         }
         #endif
+        // Indoor or not changes what the summary says: switching it redoes the summary.
+        .onChange(of: day.isIndoor) { model.enrichment.enqueue(for: day) }
         .toolbar {
             if update?.isActive == true {
                 ProgressView().controlSize(.small)

@@ -26,6 +26,7 @@ public extension JournalDay {
              "w\(DayWriter.basisVersion)"]
                 // Only when there is one, so a day without a drive after keeps the basis it had.
                 + (travelAfter().map { [$0] } ?? [])
+                + (isIndoor ? ["indoor"] : [])
         }
         return parts.joined(separator: " · ")
     }

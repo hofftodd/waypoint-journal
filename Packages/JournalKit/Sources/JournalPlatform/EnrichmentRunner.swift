@@ -460,7 +460,8 @@ public extension DayFacts {
             guard let text, !text.isEmpty else { return nil }
             return "\(spec.label): \(text)"
         }
-        let weather = day.conditions.weather.map { w in
+        // Indoors, the weather outside isn't part of the day.
+        let weather = day.isIndoor ? nil : day.conditions.weather.map { w in
             [w.condition,
              w.highC.map { let d = Units.display($0, .temperature, system: system); return "high \(Int(d.value.rounded()))\(d.symbol)" },
              w.lowC.map { let d = Units.display($0, .temperature, system: system); return "low \(Int(d.value.rounded()))\(d.symbol)" }]

@@ -69,6 +69,9 @@ public enum DayWriter {
     A line "After the activity" is travel at the end of the day, after the activity: mention it, \
     so the summary doesn't read as if the activity ended where the night was.
 
+    "Indoor: yes" means the activity was indoors (a trainer or a gym): don't describe weather, \
+    scenery or a route as part of it.
+
     Prompts are open questions about what the traveller did that day, naming the day's own \
     places. Don't ask about things that only appear under "About the place".
     """
